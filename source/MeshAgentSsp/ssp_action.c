@@ -178,12 +178,12 @@ ANSC_STATUS ssp_engage(PCCSP_COMPONENT_CFG pMeshCfg)
     pDslhCpeController->Engage((ANSC_HANDLE)pDslhCpeController);
 
     if ( g_Subsystem[0] != 0 )
-    {
-        _ansc_sprintf(CrName, "%s%s", g_Subsystem, CCSP_DBUS_INTERFACE_CR);
+    {   /*CID 72310 calling risky function*/
+        snprintf(CrName, sizeof(CrName),"%s%s", g_Subsystem, CCSP_DBUS_INTERFACE_CR);
     }
     else
     {
-        _ansc_sprintf(CrName, "%s", CCSP_DBUS_INTERFACE_CR);
+        snprintf(CrName, sizeof(CrName), "%s", CCSP_DBUS_INTERFACE_CR);
     }
   
     returnStatus =
@@ -237,14 +237,14 @@ ANSC_STATUS ssp_cancel(PCCSP_COMPONENT_CFG pMeshCfg)
     }
 
     if ( g_Subsystem[0] != 0 )
-    {
-        _ansc_sprintf(CrName, "%s%s", g_Subsystem, CCSP_DBUS_INTERFACE_CR);
-        _ansc_sprintf(CpName, "%s%s", g_Subsystem, pMeshCfg->ComponentName);
+    {   /*CID 56843 calling risky function*/
+        snprintf(CrName, sizeof(CrName), "%s%s", g_Subsystem, CCSP_DBUS_INTERFACE_CR);
+        snprintf(CpName, sizeof(CpName), "%s%s", g_Subsystem, pMeshCfg->ComponentName);
     }
     else
     {
-        _ansc_sprintf(CrName, "%s", CCSP_DBUS_INTERFACE_CR);
-        _ansc_sprintf(CpName, "%s", pMeshCfg->ComponentName);
+        snprintf(CrName, sizeof(CrName), "%s", CCSP_DBUS_INTERFACE_CR);
+        snprintf(CpName, sizeof(CpName), "%s", pMeshCfg->ComponentName);
     }
     /* unregister component */
     nRet = CcspBaseIf_unregisterComponent(bus_handle, CrName, CpName );  
