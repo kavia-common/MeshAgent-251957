@@ -37,6 +37,7 @@ _COSA_DATAMODEL_MESHAGENT
     BOOL                        OpensyncEnable;
     BOOL                        SM_Disable;
     BOOL                        XleAdaptiveFh_Enable;
+    BOOL                        SecureBackhaul_Enable;
     BOOL                        CacheEnable;
     BOOL                        SecuritySchemaLegacyEnable;
     BOOL                        MeshRetryOptimized;

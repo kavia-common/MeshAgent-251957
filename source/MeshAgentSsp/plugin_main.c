@@ -67,7 +67,8 @@ COSA_Init
     pPlugInfo->RegisterFunction(pPlugInfo->hContext, "MeshAgent_Rollback",  MeshAgent_Rollback);
     pPlugInfo->RegisterFunction(pPlugInfo->hContext, "XleAdaptiveFh_GetParamBoolValue",  XleAdaptiveFh_GetParamBoolValue);
     pPlugInfo->RegisterFunction(pPlugInfo->hContext, "XleAdaptiveFh_SetParamBoolValue",  XleAdaptiveFh_SetParamBoolValue);
-    
+    pPlugInfo->RegisterFunction(pPlugInfo->hContext, "SecureBackhaul_GetParamBoolValue",  SecureBackhaul_GetParamBoolValue);
+    pPlugInfo->RegisterFunction(pPlugInfo->hContext, "SecureBackhaul_SetParamBoolValue",  SecureBackhaul_SetParamBoolValue);
 
     /* Create MeshAgent Object for Settings */
     g_pMeshAgent = (PCOSA_DATAMODEL_MESHAGENT)CosaMeshAgentCreate();

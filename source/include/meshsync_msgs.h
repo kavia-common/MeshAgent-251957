@@ -140,6 +140,7 @@ typedef enum {
 #endif
     MESH_EBH_STATUS,
     MESH_EBH_INFO,
+    MESH_WIFI_DYNAMIC_PROFILE,
     MESH_SYNC_MSG_TOTAL
 } eMeshSyncType;
 
@@ -551,6 +552,10 @@ typedef struct _MeshTriggerDisassociation
 }MeshTriggerDisassociation;
 #endif
 
+typedef struct {
+    uint8_t profile_id;
+} MeshWifiDynamicProfile;
+
 /**
  * Mesh Sync message
  */
@@ -604,6 +609,7 @@ typedef struct _MeshSync {
 #endif
         MeshWifiOffChannelScanEnable    wifiOffChannelScanEnable;
         MeshEbhStatus                   ebhStatus;
+        MeshWifiDynamicProfile          wifiDynamicProfile;
     } data;
 } MeshSync;
 

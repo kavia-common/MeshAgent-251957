@@ -362,7 +362,8 @@ MeshSync_MsgItem meshSyncMsgArr[] = {
 #endif
   ,
   {MESH_EBH_STATUS,                       "MESH_EBH_STATUS",                      "ebh_status"},
-  {MESH_EBH_INFO,                         "MESH_EBH_INFO",                        "ebh_info"}
+  {MESH_EBH_INFO,                         "MESH_EBH_INFO",                        "ebh_info"},
+  {MESH_WIFI_DYNAMIC_PROFILE,             "MESH_WIFI_DYNAMIC_PROFILE",            "wifiDynamicProfile"}
     };
 typedef struct
 {
@@ -1935,6 +1936,29 @@ bool Mesh_GetEnabled_State(const char *name)
     return enabled;
 }
 
+bool Mesh_GetSecureBackhaul_Enable(const char *name)
+{
+    unsigned char out_val[128];
+    errno_t rc       = -1;
+    int     ind      = -1;
+    bool enabled = false;
+
+    // MeshInfo("Entering into %s\n",__FUNCTION__);
+
+    out_val[0]='\0';
+    if(Mesh_SysCfgGetStr(name, out_val, sizeof(out_val)) == 0)
+    {
+        rc = strcmp_s("1",strlen("1"),out_val,&ind);
+        ERR_CHK(rc);
+        if((!ind) && (rc == EOK))
+        {
+            enabled = true;
+        }
+    }
+
+    return enabled;
+}
+
 static void changeChBandwidth(int radioId, int channelBw)
 {
   CCSP_MESSAGE_BUS_INFO *bus_info = (CCSP_MESSAGE_BUS_INFO *)bus_handle;
@@ -2758,6 +2782,23 @@ static bool meshSet_XleAdaptiveFh_Syscfg(bool enable)
         success = true;
     }
 
+    return success;
+}
+
+static bool meshSet_SecureBackhaul_Syscfg(bool enable)
+{
+    bool success = false;
+
+    MeshInfo("%s Setting SecureBackhaul_Enable in syscfg to %d\n", __FUNCTION__, enable);
+    if(Mesh_SysCfgSetStr("SecureBackhaul_Enable", (enable?"1":"0"), true) != 0)
+    {
+        MeshInfo("Failed to set the SecureBackhaul_Enable in syscfg\n");
+    }
+    else
+    {
+        MeshInfo("SecureBackhaul_Enable set in the syscfg successfully\n");
+        success = true;
+    }
     return success;
 }
 
@@ -4305,6 +4346,15 @@ bool Mesh_SetXleAdaptiveFh(bool enable)
    return meshSet_XleAdaptiveFh_Syscfg(enable);
 }
 
+bool Mesh_SetSecureBackhaul(bool enable)
+{
+  if ( meshSet_SecureBackhaul_Syscfg(enable) == true ){
+   Mesh_sendRFCUpdate("SecureBackhaul.Enable", enable ? "true" : "false", rfc_boolean);
+   return true;
+  }
+   return false;
+}
+
 int getMeshErrorCode()
 {
     return meshError;
@@ -5239,6 +5289,7 @@ static void Mesh_SetDefaults(ANSC_HANDLE hThisObject)
     }
 
     g_pMeshAgent->XleAdaptiveFh_Enable = Mesh_GetEnabled_State("XleAdaptiveFh_State");
+    g_pMeshAgent->SecureBackhaul_Enable = Mesh_GetSecureBackhaul_Enable("SecureBackhaul_Enable");
 
     //setting SM_APP disble state
     out_val[0]='\0';
@@ -5702,6 +5753,7 @@ static void *Mesh_sysevent_handler(void *data)
 #ifdef WAN_FAILOVER_SUPPORTED
     async_id_t mesh_wfo_enabled_asyncid;
 #endif
+    async_id_t wifi_dynamic_profile_asyncid;
 
     sysevent_set_options(sysevent_fd,     sysevent_token, meshSyncMsgArr[MESH_WIFI_RESET].sysStr,                     TUPLE_FLAG_EVENT);
     sysevent_setnotification(sysevent_fd, sysevent_token, meshSyncMsgArr[MESH_WIFI_RESET].sysStr,                     &wifi_init_asyncid);
@@ -5756,6 +5808,8 @@ static void *Mesh_sysevent_handler(void *data)
     sysevent_set_options(sysevent_fd,     sysevent_token, meshSyncMsgArr[MESH_WFO_ENABLED].sysStr,                     TUPLE_FLAG_EVENT);
     sysevent_setnotification(sysevent_fd, sysevent_token, meshSyncMsgArr[MESH_WFO_ENABLED].sysStr,                     &mesh_wfo_enabled_asyncid);
 #endif
+    sysevent_set_options(sysevent_fd,     sysevent_token, meshSyncMsgArr[MESH_WIFI_DYNAMIC_PROFILE].sysStr,           TUPLE_FLAG_EVENT);
+    sysevent_setnotification(sysevent_fd, sysevent_token, meshSyncMsgArr[MESH_WIFI_DYNAMIC_PROFILE].sysStr,           &wifi_dynamic_profile_asyncid);
 
     for (;;)
     {
@@ -7224,6 +7278,17 @@ static void *Mesh_sysevent_handler(void *data)
 
             }
 #endif //WAN_FAILOVER_SUPPORTED
+            else if (ret_val == MESH_WIFI_DYNAMIC_PROFILE)
+            {
+                if (val[0] != '\0')
+                {
+                    MeshInfo("received sysevent MESH_WIFI_DYNAMIC_PROFILE:%s", val);
+                    MeshSync mMsg = {0};
+                    mMsg.msgType = MESH_WIFI_DYNAMIC_PROFILE;
+                    mMsg.data.wifiDynamicProfile.profile_id = strtol(val,NULL,10);
+                    msgQSend(&mMsg);
+                }
+            }
             else
             {
                 MeshWarning("undefined event %s \n",name);

@@ -77,6 +77,14 @@ XleAdaptiveFh_GetParamBoolValue
     );
 
 BOOL
+SecureBackhaul_GetParamBoolValue
+    (
+        ANSC_HANDLE                 hInsContext,
+        char*                       ParamName,
+        BOOL*                       pBool
+    );
+
+BOOL
 GreAcc_GetParamBoolValue
     (
         ANSC_HANDLE                 hInsContext,
@@ -127,6 +135,14 @@ OVS_SetParamBoolValue
 
 BOOL
 XleAdaptiveFh_SetParamBoolValue
+    (
+        ANSC_HANDLE                 hInsContext,
+        char*                       ParamName,
+        BOOL                        bValue
+    );
+
+BOOL
+SecureBackhaul_SetParamBoolValue
     (
         ANSC_HANDLE                 hInsContext,
         char*                       ParamName,

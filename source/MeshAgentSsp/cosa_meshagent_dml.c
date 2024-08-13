@@ -340,6 +340,27 @@ XleAdaptiveFh_GetParamBoolValue
     return FALSE;
 }
 
+BOOL
+SecureBackhaul_GetParamBoolValue
+    (
+        ANSC_HANDLE                 hInsContext,
+        char*                       ParamName,
+        BOOL*                       pBool
+    )
+{
+    UNREFERENCED_PARAMETER(hInsContext);
+
+    if (strcmp(ParamName, "Enable") == 0)
+    {
+        *pBool = g_pMeshAgent->SecureBackhaul_Enable;
+        return TRUE;
+    }
+
+    MeshWarning("Unsupported parameter '%s'\n",ParamName);
+
+    return FALSE;
+}
+
 /**********************************************************************
 
     caller:     owner of this object
@@ -1058,6 +1079,31 @@ XleAdaptiveFh_SetParamBoolValue
        if(Mesh_SetXleAdaptiveFh(bValue))
        {
           g_pMeshAgent->XleAdaptiveFh_Enable = bValue;
+          return TRUE;
+       }
+    }
+
+    MeshWarning("Unsupported parameter '%s'\n", ParamName);
+
+    return FALSE;
+}
+
+BOOL
+SecureBackhaul_SetParamBoolValue
+    (
+        ANSC_HANDLE                 hInsContext,
+        char*                       ParamName,
+        BOOL                        bValue
+    )
+{
+    UNREFERENCED_PARAMETER(hInsContext);
+
+    if (strcmp(ParamName, "Enable") == 0)
+    {
+       MeshInfo("SecureBackhaul_Enable set with commit\n");
+       if(Mesh_SetSecureBackhaul(bValue))
+       {
+          g_pMeshAgent->SecureBackhaul_Enable = bValue;
           return TRUE;
        }
     }
