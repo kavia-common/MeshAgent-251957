@@ -95,6 +95,8 @@ bool Mesh_SetXleModeCloudCtrlEnable(bool enable, bool init, bool commitSyscfg);
 void Mesh_SetCacheStatus(bool enable, bool init, bool commitSyscfg);
 void Mesh_SetSecuritySchemaLegacy(bool enable, bool init, bool commitSyscfg);
 bool Mesh_SetMeshRetryOptimized(bool enable, bool init, bool commitSyscfg);
+bool Mesh_SetMeshWifiMotion(bool enable, bool init, bool commitSyscfg);
+void Mesh_sendWifiMotionEnable(bool value);
 void Mesh_SendEthernetMac(char *mac);
 BOOL set_wifi_boolean_enable(char *parameterName, char *parameterValue);
 BOOL is_radio_enabled(char *dcs1, char *dcs2);

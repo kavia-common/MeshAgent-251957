@@ -48,7 +48,7 @@ _COSA_DATAMODEL_MESHAGENT
     ULONG                       meshReinitPeriod;
     BOOL                        meshSteeringProfileDefault;
     BOOL                        meshClientProfileReceived;
-    BOOL                        meshwfmSettingsReceived;
+    BOOL                        meshwifiMotionEnable;
 }
 COSA_DATAMODEL_MESHAGENT,  *PCOSA_DATAMODEL_MESHAGENT;
 

@@ -120,6 +120,7 @@ typedef enum {
     MESH_OPT_ENABLE_MODE_BROKER_URL,
     MESH_OPT_ENABLE_MODE_BROKER_PORT,
     MESH_OPT_ENABLE_MODE_BROKER_TOPIC,
+    MESH_WIFI_MOTION,
 #if defined(ONEWIFI)
     MESH_SYNC_STATUS,
     MESH_CONTROLLER_STATUS,
@@ -469,6 +470,10 @@ typedef struct _MeshReducedRetry {
     uint8_t         isenabled;
 } MeshReducedRetry;
 
+typedef struct _MeshWifiMotion {
+    uint8_t         isenabled;
+} MeshWifiMotion;
+
 typedef struct _MeshEbhStatus {
     uint8_t     enabled;
 } MeshEbhStatus;
@@ -579,6 +584,7 @@ typedef struct _MeshSync {
         MeshGatewayEnable               gateway;
         MeshWifiOptimizationMode        meshwifiOpt;
         MeshWifiOptMqttBroker           meshwifiOptMqttBroker;
+        MeshWifiMotion                  meshwifiMotion;
 #ifdef WAN_FAILOVER_SUPPORTED
         MeshNetworkType                 networkType;
         MeshWFOEnabledStatus            meshWFOEnabled;

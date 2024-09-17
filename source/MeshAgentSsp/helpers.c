@@ -34,8 +34,6 @@
 #define STEERING_CONFIG_FILE       "/nvram/steering.json"
 #define DEVICE_CONFIG_FILE         "/nvram/device_profile.json"
 #define INTERFERENCE_CONFIG_FILE   "/nvram/mwo/sa/lts_deployment_stats"
-#define WIFI_MOTION_CONFIG_FILE    "/nvram/wfm_setting.json"
-#define WFM_GATEKEEPER_URL         "legacy"
 /*----------------------------------------------------------------------------*/
 /*                               Data Structures                              */
 /*----------------------------------------------------------------------------*/
@@ -348,17 +346,6 @@ char *steering_profile_event_data_get()
     cJSON_Delete(root);
     return json_string;
 }
-char *wfm_event_data_get()
-{
-    cJSON *root = cJSON_CreateObject();
-    cJSON_AddStringToObject(root, "event_type", "WFM_CONFIGURATION");
-    cJSON *event_data = cJSON_CreateObject();
-    cJSON_AddStringToObject(event_data, "message", g_pMeshAgent->meshwfmSettingsReceived?"WifiMotion Config Updated":"WifiMotion Config Not Updated");
-    cJSON_AddItemToObject(root, "event_data", event_data);
-    char *json_string = cJSON_PrintUnformatted(root);
-    cJSON_Delete(root);
-    return json_string;
-}
 
 char *client_profile_event_data_get()
 {
@@ -430,29 +417,6 @@ void save_ai_profile_tofile(ai_doc_t *ai)
 
     fprintf(file, "%s", string);
 
-    fclose(file);
-
-    free(string);
-    cJSON_Delete(root);
-}
-
-void save_wfm_settings_tofile(wfm_doc_t *wfm)
-{
-    cJSON *root = cJSON_CreateObject();
-    cJSON *wfm_settings = cJSON_CreateObject();
-    cJSON_AddItemToObject(root, "wifimotionsettings", wfm_settings);
-    cJSON_AddBoolToObject(wfm_settings, "wfm_enable", wfm->wfm_enable);
-    cJSON_AddStringToObject(wfm_settings, "wfm_gatekeeper_url", WFM_GATEKEEPER_URL);
-
-    char *string = cJSON_PrintUnformatted(root);
-    FILE *file = fopen(WIFI_MOTION_CONFIG_FILE, "w");
-
-    if (file == NULL) {
-        MeshInfo("Error opening file!\n");
-        return;
-    }
-
-    fprintf(file, "%s", string);
     fclose(file);
 
     free(string);

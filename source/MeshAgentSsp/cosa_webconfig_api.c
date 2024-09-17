@@ -196,7 +196,6 @@ void mesh_blob_dump(meshbackhauldoc_t *mb)
 
 void wfm_blob_dump(wfm_doc_t *wfm)
 {
-    save_wfm_settings_tofile(wfm);
     MeshInfo("Wifi Motion configuration received\n");
     MeshInfo("wfm->wfm_enable is %s\n", (1 == wfm->wfm_enable)?"true":"false");
     MeshInfo("wfm->subdoc_name is %s\n", wfm->subdoc_name);
@@ -406,13 +405,10 @@ bool  mesh_msgpack_decode(char* pString, int decode_size, eBlobType type)
                 }
                 else
                 {
-                    g_pMeshAgent->meshwfmSettingsReceived = true;
-                    char* payload = wfm_event_data_get();
-                    if (payload)
-                    {
-                        publishRBUSEvent(WFM_CONFIGURATION, (void *)payload,handle);
-                        free(payload);
-                    }
+                    //If Mesh is disabled wifi motion will be handled by ts manager
+                    Mesh_SetMeshWifiMotion((1 == wfm->wfm_enable?true:false),false,true);
+                    //When mesh or hcm is enabled wifi motion Node_Config update should be handled by rdkm.
+                    Mesh_sendWifiMotionEnable((1 == wfm->wfm_enable)?true:false);
                 }
             }
             else

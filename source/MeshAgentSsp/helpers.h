@@ -42,10 +42,8 @@ size_t b64_decode( const uint8_t *input,
  *  @return the constant string (do not alter or free) describing the error
  */
 const char* meshbackhauldoc_strerror( int errnum );
-void save_wfm_settings_tofile(wfm_doc_t *wfm);
 void save_steering_profile_tofile(sp_doc_t *sp);
 void save_device_profile_tofile(dp_doc_t *dp);
-void save_wfm_tofile(wfm_doc_t *wfm);
 char *steering_profile_event_data_get();
 char *wfm_event_data_get();
 char *client_profile_event_data_get();

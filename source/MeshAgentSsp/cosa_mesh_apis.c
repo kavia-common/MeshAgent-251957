@@ -238,8 +238,7 @@ rbusError_t rbusEventSubHandler(rbusHandle_t handle, rbusEventSubAction_t action
 
 rbusDataElement_t meshRbusDataElements[NUM_OF_RBUS_PARAMS] = {
         {EVENT_MWO_TOS_CONFIGURATION, RBUS_ELEMENT_TYPE_EVENT, {rbusGetStringHandler, NULL, NULL, NULL, rbusEventSubHandler, NULL}},
-        {EVENT_MWO_CLIENT_TO_PROFILE_MAP_EVENT, RBUS_ELEMENT_TYPE_EVENT, {rbusGetStringHandler, NULL, NULL, NULL, rbusEventSubHandler, NULL}},
-        {EVENT_WFM_CONFIGURATION, RBUS_ELEMENT_TYPE_EVENT, {rbusGetStringHandler, NULL, NULL, NULL, rbusEventSubHandler, NULL}}
+        {EVENT_MWO_CLIENT_TO_PROFILE_MAP_EVENT, RBUS_ELEMENT_TYPE_EVENT, {rbusGetStringHandler, NULL, NULL, NULL, rbusEventSubHandler, NULL}}
 #ifdef WAN_FAILOVER_SUPPORTED
         ,{EVENT_MESH_WAN_LINK, RBUS_ELEMENT_TYPE_EVENT, {rbusGetBoolHandler, NULL, NULL, NULL, rbusEventSubHandler, NULL}},
         {EVENT_MESH_WAN_IFNAME, RBUS_ELEMENT_TYPE_EVENT, {rbusGetStringHandler, NULL, NULL, NULL, NULL, NULL}},
@@ -338,7 +337,8 @@ MeshSync_MsgItem meshSyncMsgArr[] = {
     {MESH_WIFI_REINIT_PERIOD,               "MESH_WIFI_REINIT_PERIOD",              "hcm_reinit_period"},
     {MESH_OPT_ENABLE_MODE_BROKER_URL,       "MESH_OPT_ENABLE_MODE_BROKER_URL",      "offline_mqtt_broker"},
     {MESH_OPT_ENABLE_MODE_BROKER_PORT,      "MESH_OPT_ENABLE_MODE_BROKER_PORT",     "offline_mqtt_port"},
-    {MESH_OPT_ENABLE_MODE_BROKER_TOPIC,     "MESH_OPT_ENABLE_MODE_BROKER_TOPIC",    "offline_mqtt_topic"}
+    {MESH_OPT_ENABLE_MODE_BROKER_TOPIC,     "MESH_OPT_ENABLE_MODE_BROKER_TOPIC",    "offline_mqtt_topic"},
+    {MESH_WIFI_MOTION,                      "MESH_WIFI_MOTION",                     "wifi_motion_enable"}
 #ifdef ONEWIFI
     ,
     {MESH_SYNC_STATUS,                      "MESH_SYNC_STATUS",                     "mesh_led_status"},
@@ -389,6 +389,7 @@ static void Mesh_SetDefaults(ANSC_HANDLE hThisObject);
 static bool Mesh_Register_sysevent(ANSC_HANDLE hThisObject);
 static void *Mesh_sysevent_handler(void *data);
 static void Mesh_sendReducedRetry(bool value);
+void Mesh_sendWifiMotionEnable(bool value);
 static void Mesh_sendmeshWifiOptimization(eWifiOptimizationMode mode);
 static void Mesh_sendmeshWifiMqtt(char *val);
 #if defined(WAN_FAILOVER_SUPPORTED)
@@ -2525,6 +2526,38 @@ static bool meshSetMeshRetrySyscfg(bool enable)
     return success;
 }
 
+static bool meshwifiMotionSyscfg(bool enable)
+{
+    int i = 0;
+    bool success = false;
+
+    MeshInfo("%s Setting wifi motion in syscfg to %d\n", __FUNCTION__, enable);
+    if(Mesh_SysCfgSetStr(meshSyncMsgArr[MESH_WIFI_MOTION].sysStr, (enable?"true":"false"), true) != 0)
+    {
+        MeshInfo("Failed to set wifi motion in syscfg, retrying 5 times\n");
+        for(i=0; i<5; i++)
+        {
+            if(!Mesh_SysCfgSetStr(meshSyncMsgArr[MESH_WIFI_MOTION].sysStr, (enable?"true":"false"), true))
+            {
+                MeshInfo("wifi motion syscfg set passed in %d attempt\n", i+1);
+                success = true;
+                break;
+            }
+            else
+            {
+                MeshInfo("wifi motion syscfg set retrial failed in %d attempt\n", i+1);
+            }
+        }
+    }
+    else
+    {
+        MeshInfo("wifi motion enable set in the syscfg successfully\n");
+        success = true;
+    }
+
+    return success;
+}
+
 static void meshSetEthbhaulSyscfg(bool enable)
 {
     int i =0;
@@ -3069,12 +3102,6 @@ rbusError_t rbusGetStringHandler(rbusHandle_t handle, rbusProperty_t property, r
     {
         payload = client_profile_event_data_get();
         if(payload)
-            rbusValue_SetString(value,payload);
-    }
-    else if(strcmp(name, EVENT_WFM_CONFIGURATION) == 0 )
-    {
-        payload = wfm_event_data_get();
-        if (payload)
             rbusValue_SetString(value,payload);
     }
     else
@@ -3918,6 +3945,26 @@ bool Mesh_SetMeshRetryOptimized(bool enable, bool init, bool commitSyscfg)
         g_pMeshAgent->MeshRetryOptimized = enable;
         //Send this as an RFC update to plume manager
         Mesh_sendReducedRetry(enable);
+    }
+    return TRUE;
+}
+
+/**
+ * @brief Wifi Motion Enable/Disable
+ *
+ * This function will enable/disable wifi motion
+ */
+bool Mesh_SetMeshWifiMotion(bool enable, bool init, bool commitSyscfg)
+{
+    // If the enable value is different or this is during setup - make it happen.
+    if (init || Mesh_GetEnabled(meshSyncMsgArr[MESH_WIFI_MOTION].sysStr) != enable)
+    {
+        MeshInfo("%s: mesh wifi motion Commit:%d, Enable:%d\n",
+            __FUNCTION__, commitSyscfg, enable);
+        if(commitSyscfg) {
+            meshwifiMotionSyscfg(enable);
+        }
+        g_pMeshAgent->meshwifiMotionEnable = enable;
     }
     return TRUE;
 }
@@ -5181,10 +5228,26 @@ static void Mesh_sendReducedRetry(bool value)
 {
     // send out notification to plume
     MeshSync mMsg = {0};
-    // Notify plume manager cm 
+    // Notify plume manager cm
     // Set sync message type
     mMsg.msgType = MESH_REDUCED_RETRY;
     mMsg.data.retryFlag.isenabled = value;
+    msgQSend(&mMsg);
+}
+
+/**
+ * @brief Mesh Agent rfc sendWifiMotionEnable  to plume managers
+ *
+ * This function will notify opensync when wifi motion rfc recieved
+ */
+void Mesh_sendWifiMotionEnable(bool value)
+{
+    // send out notification to plume
+    MeshSync mMsg = {0};
+    // Notify plume manager cm
+    // Set sync message type
+    mMsg.msgType =     MESH_WIFI_MOTION;
+    mMsg.data.meshwifiMotion.isenabled = value;
     msgQSend(&mMsg);
 }
 
