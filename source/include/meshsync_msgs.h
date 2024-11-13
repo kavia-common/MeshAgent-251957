@@ -121,6 +121,7 @@ typedef enum {
     MESH_OPT_ENABLE_MODE_BROKER_PORT,
     MESH_OPT_ENABLE_MODE_BROKER_TOPIC,
     MESH_WIFI_MOTION,
+    MESH_CA_CERT,
 #if defined(ONEWIFI)
     MESH_SYNC_STATUS,
     MESH_CONTROLLER_STATUS,
@@ -389,6 +390,10 @@ typedef struct _MeshWifiOptMqttBroker {
     int port;
 }MeshWifiOptMqttBroker;
 
+typedef struct _MeshCaInfo {
+    uint8_t is_comodo_enabled;
+} MeshCaInfo;
+
 #ifdef WAN_FAILOVER_SUPPORTED
 /**
  * Mesh Network Type message
@@ -585,6 +590,7 @@ typedef struct _MeshSync {
         MeshWifiOptimizationMode        meshwifiOpt;
         MeshWifiOptMqttBroker           meshwifiOptMqttBroker;
         MeshWifiMotion                  meshwifiMotion;
+        MeshCaInfo                      comodoCa;
 #ifdef WAN_FAILOVER_SUPPORTED
         MeshNetworkType                 networkType;
         MeshWFOEnabledStatus            meshWFOEnabled;

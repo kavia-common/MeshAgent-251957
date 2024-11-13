@@ -49,6 +49,7 @@ _COSA_DATAMODEL_MESHAGENT
     BOOL                        meshSteeringProfileDefault;
     BOOL                        meshClientProfileReceived;
     BOOL                        meshwifiMotionEnable;
+    BOOL                        IsComodoCaCertEnabled;
 }
 COSA_DATAMODEL_MESHAGENT,  *PCOSA_DATAMODEL_MESHAGENT;
 

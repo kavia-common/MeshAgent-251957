@@ -338,7 +338,8 @@ MeshSync_MsgItem meshSyncMsgArr[] = {
     {MESH_OPT_ENABLE_MODE_BROKER_URL,       "MESH_OPT_ENABLE_MODE_BROKER_URL",      "offline_mqtt_broker"},
     {MESH_OPT_ENABLE_MODE_BROKER_PORT,      "MESH_OPT_ENABLE_MODE_BROKER_PORT",     "offline_mqtt_port"},
     {MESH_OPT_ENABLE_MODE_BROKER_TOPIC,     "MESH_OPT_ENABLE_MODE_BROKER_TOPIC",    "offline_mqtt_topic"},
-    {MESH_WIFI_MOTION,                      "MESH_WIFI_MOTION",                     "wifi_motion_enable"}
+    {MESH_WIFI_MOTION,                      "MESH_WIFI_MOTION",                     "wifi_motion_enable"},
+    {MESH_CA_CERT,                          "MESH_CA_CERT",                         "comodo_ca_enable"}
 #ifdef ONEWIFI
     ,
     {MESH_SYNC_STATUS,                      "MESH_SYNC_STATUS",                     "mesh_led_status"},
@@ -2464,6 +2465,38 @@ static bool Mesh_getPartnerBasedURL(char *url)
     }
 }
 
+static bool  meshSetSyscfgBool(bool enable,eMeshSyncType type)
+{
+    int i = 0;
+    bool success = false;
+
+    MeshInfo("%s Setting %s in syscfg to %d\n", __FUNCTION__, meshSyncMsgArr[type].sysStr,enable);
+    if(Mesh_SysCfgSetStr(meshSyncMsgArr[type].sysStr, (enable?"true":"false"), true) != 0)
+    {
+        MeshInfo("Failed to set %s in syscfg, retrying 5 times\n",meshSyncMsgArr[type].sysStr);
+        for(i=0; i<5; i++)
+        {
+            if(!Mesh_SysCfgSetStr(meshSyncMsgArr[type].sysStr, (enable?"true":"false"), true))
+            {
+                MeshInfo("%s syscfg set to %s passed in %d attempt\n",meshSyncMsgArr[type].sysStr,(enable?"true":"false"),i+1);
+                success = true;
+                break;
+            }
+            else
+            {
+                MeshInfo("%s syscfg set retrial failed in %d attempt\n",meshSyncMsgArr[type].sysStr,i+1);
+            }
+        }
+    }
+    else
+    {
+        MeshInfo("%s set to %s in the syscfg is success\n",meshSyncMsgArr[type].sysStr,(enable?"true":"false"));
+        success = true;
+    }
+
+    return success;
+}
+
 static void Mesh_setCacheStatusSyscfg(bool enable)
 {
     int i = 0;
@@ -2824,6 +2857,43 @@ void Mesh_EBCleanup()
         sysevent_set(sysevent_fd, sysevent_token, "firewall-restart", NULL, 0);
         gmssClamped = false;
     }
+}
+
+static void Mesh_sendCaCert(bool value)
+{
+    // send out notification to plume
+    MeshSync mMsg = {0};
+    // Set sync message type
+    mMsg.msgType = MESH_CA_CERT;
+    mMsg.data.comodoCa.is_comodo_enabled = value;
+    msgQSend(&mMsg);
+}
+
+/**
+ * @brief Mesh Agent Comodo ca cert Enable/Disable
+ *
+ * This function will enable Comodo Ca or plume ca for establishing controller/nlb/mqtt Connection
+ */
+bool Mesh_SetMeshCaCert(bool enable, bool init, bool commitSyscfg)
+{
+    bool ret = false;
+
+ // If the enable value is different or this is during setup - make it happen.
+    if (init || Mesh_GetEnabled(meshSyncMsgArr[MESH_CA_CERT].sysStr) != enable)
+    {
+        MeshInfo("%s: Comodo Ca Commit:%d, Enable:%d\n",
+            __FUNCTION__, commitSyscfg, enable);
+        if(commitSyscfg) {
+            ret = meshSetSyscfgBool(enable,MESH_CA_CERT);
+        }
+
+        if (ret == true || commitSyscfg == false)
+            g_pMeshAgent->IsComodoCaCertEnabled = enable;
+
+        //Send this as an syc msg to plume manager
+        Mesh_sendCaCert(enable);
+    }
+    return TRUE;
 }
 
 /**
@@ -5066,6 +5136,38 @@ static void Mesh_SetDefaults(ANSC_HANDLE hThisObject)
                 MeshInfo("Cache Status error, setting default\n");
                 Mesh_SetCacheStatus(false, true, true);
             }
+        }
+    }
+
+    out_val[0]='\0';
+    if(Mesh_SysCfgGetStr(meshSyncMsgArr[MESH_CA_CERT].sysStr, out_val, sizeof(out_val)) != 0)
+    {   
+        MeshInfo("Syscfg error, Setting %s  to default false\n",meshSyncMsgArr[MESH_CA_CERT].sysStr);
+        Mesh_SetMeshCaCert(false,true,true);
+    }
+    else
+    {   
+        rc = strcmp_s("true",strlen("true"),out_val,&ind);
+        ERR_CHK(rc);
+        if((ind == 0) && (rc == EOK))
+        {  
+           MeshInfo("Setting %s from persistent storage value true\n",meshSyncMsgArr[MESH_CA_CERT].sysStr);
+           Mesh_SetMeshCaCert(true,true,false);
+        }
+        else
+        {  
+           rc = strcmp_s("false",strlen("false"),out_val,&ind);
+           ERR_CHK(rc);
+           if((ind == 0) && (rc == EOK))
+           {  
+              MeshInfo("Setting %s from persistent storage value false\n",meshSyncMsgArr[MESH_CA_CERT].sysStr);
+              Mesh_SetMeshCaCert(false,true,false);
+           }
+           else
+           {
+              MeshInfo("Error, Setting %s  to default false\n",meshSyncMsgArr[MESH_CA_CERT].sysStr);
+              Mesh_SetMeshCaCert(false,true,true);
+           }
         }
     }
 

@@ -203,6 +203,13 @@ MeshAgent_GetParamBoolValue
 	return TRUE;
     }
 
+    if (strcmp(ParamName, "UseComodoCa") == 0)
+    {
+        MeshInfo("Get the cert used for controller/nlb/mqtt connection\n");
+        *pBool = g_pMeshAgent->IsComodoCaCertEnabled;
+        return TRUE;
+    }
+
     MeshWarning(("Unsupported parameter '%s'\n"), ParamName);
 
     return FALSE;
@@ -887,12 +894,19 @@ MeshAgent_SetParamBoolValue
        }
     }
 
+    if (strcmp(ParamName, "UseComodoCa") == 0)
+    {
+        MeshInfo("Set the cert used for controller/nlb/mqtt connection\n");
+        Mesh_SetMeshCaCert(bValue,false,true);
+        return TRUE;
+    }
+
     if (strcmp(ParamName, "PodEthernetBackhaulEnable") == 0)
     {
         MeshInfo("Pod ethernet bhaul mode set\n");
         Mesh_SetMeshEthBhaul(bValue,false,true);
-        return TRUE; 
-    }    
+        return TRUE;
+    }
 
     if (strcmp(ParamName, "XleModeCloudCtrlEnable") == 0)
     {
@@ -1331,7 +1345,7 @@ MeshAgent_SetParamStringValue
 
     if (strcmp(ParamName, "URL") == 0)
     {
-        Mesh_SetUrl(pString, false);
+        Mesh_SetUrl(pString, false);//Arif Added
         return TRUE;
     }
 

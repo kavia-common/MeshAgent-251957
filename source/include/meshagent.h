@@ -125,6 +125,13 @@ bool Mesh_SetReinitPeriod(int puLong,bool init, bool commitSyscfg);
 bool Mesh_SetMeshWifiOptimizationMqttBroker(char *broker, bool init, bool commitSyscfg);
 
 /**
+ * @brief Mesh Agent Set Ca Cert
+ *
+ * This function will set Ca Cert Used
+ */
+bool Mesh_SetMeshCaCert(bool enable, bool init, bool commitSyscfg);
+
+/**
  * @brief Mesh Agent Ge tEnable/Disable
  *
  * This function will enable/disable the Mesh service
