@@ -3344,6 +3344,7 @@ int getSpeedTestTimeout()
     }
     speedtest_timeout = rbusValue_GetUInt32(value);
     MeshInfo("%s: Speedtest timeout: %d\n", __func__, speedtest_timeout);
+    rbusValue_Release(value);
     return speedtest_timeout;
 }
 
@@ -3809,6 +3810,7 @@ void rbus_get_gw_present()
 
     data = rbusValue_GetBoolean(value);
     gateway_present = data?1:0;
+    rbusValue_Release(value);
 
     MeshInfo("rbus_get for %s: value:%s\n",RBUS_GATEWAY_PRESENT, (data?"STA_ACTIVE":"AP_ACTIVE"));
     if(gateway_present == STA_ACTIVE)
