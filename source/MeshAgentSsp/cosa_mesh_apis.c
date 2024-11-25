@@ -3724,6 +3724,15 @@ void Mesh_backup_network(char *ifname, eMeshDeviceMode type, bool status)
 
     MeshInfo("Received MESH_BACKUP_NETWORK for %s interface : %s \n",type ? "Gateway" : "Extender",ifname);
     is_eth_up = (strstr(ifname,MESH_ETHPORT) != NULL);
+
+    //Delete ppd-<>.200 from brRWAN if pgd got deleted from Wifi_Inet_Config
+    if(!is_eth_up && !status && type)
+    {
+        v_secure_system("/usr/bin/ovs-vsctl del-port %s %s.%d",REMOTE_INTERFACE_NAME,ifname,MESH_EXTENDER_VLAN);
+        MeshInfo("Removed /usr/bin/ovs-vsctl del-port %s %s.%d\n",REMOTE_INTERFACE_NAME,ifname,MESH_EXTENDER_VLAN);
+        return;
+    }
+
     if(!type)
     {
         if (is_eth_up && !status)
