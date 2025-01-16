@@ -3986,7 +3986,7 @@ int get_sta_active_interface_name()
                     rbusProperty_Release(outputVals);
                     return -1;
                 }
-                memcpy(&connect_status, temp_buff, len);
+                memcpy(&connect_status, temp_buff, sizeof(wifi_connection_status_t));
                 conn_status = (connect_status == wifi_connection_status_connected) ? true:false;
                 if (conn_status == true) {
                     getRbusStaIfName(index);
