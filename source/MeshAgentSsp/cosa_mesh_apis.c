@@ -177,6 +177,10 @@ extern char g_Subsystem[32];
 #define      RBUS_STA_STATUS_INDEX   "Device.WiFi.STA.%d.Connection.Status"
 #endif
 
+#if defined(_RDKB_GLOBAL_PRODUCT_REQ_)
+#define      TR181_GLOBAL_FEATURE_PARAM_GFO_SUPPORTED    "Device.X_RDK_Features.GatewayFailover.Enable"
+#endif
+
 typedef enum
 {
 #if defined(ONEWIFI)
@@ -202,23 +206,24 @@ typedef struct _MeshRbusEvent
    eMeshRbusEventType eType;
    char name[MAX_IFNAME_LEN]; 
    bool status;
+   bool feature_supported;
 }MeshRbusEvent;
 
 MeshRbusEvent  meshRbusEvent[] = {
 #if defined(ONEWIFI)
-    {MESH_RBUS_STA_STATUS,                       RBUS_STA_STATUS,                      false},
+    {MESH_RBUS_STA_STATUS,                       RBUS_STA_STATUS,                      false,                      true},
 #endif
 #if defined(WAN_FAILOVER_SUPPORTED) || defined(RDKB_EXTENDER_ENABLED)
-    {MESH_RBUS_DEVICE_MODE,                      RBUS_DEVICE_MODE,                     false},
+    {MESH_RBUS_DEVICE_MODE,                      RBUS_DEVICE_MODE,                     false,                      true},
 #endif
 #if defined(WAN_FAILOVER_SUPPORTED) && defined(RDKB_EXTENDER_ENABLED)
-    {MESH_RBUS_STA_CONNECT_TIMEOUT,              RBUS_STA_CONNECT_TIMEOUT,             false},
+    {MESH_RBUS_STA_CONNECT_TIMEOUT,              RBUS_STA_CONNECT_TIMEOUT,             false,                      true},
 #endif
 #if defined(WAN_FAILOVER_SUPPORTED)
-    {MESH_RBUS_WAN_CURRENT_ACTIVE_INTERFACE,     RBUS_WAN_CURRENT_ACTIVE_INTERFACE,    false},
+    {MESH_RBUS_WAN_CURRENT_ACTIVE_INTERFACE,     RBUS_WAN_CURRENT_ACTIVE_INTERFACE,    false,                      true},
 #endif //WAN_FAILOVER_SUPPORTED
 #if !defined  RDKB_EXTENDER_ENABLED && defined(GATEWAY_FAILOVER_SUPPORTED)
-    {MESH_RBUS_GATEWAY_PRESENT,                  RBUS_GATEWAY_PRESENT,                 false}
+    {MESH_RBUS_GATEWAY_PRESENT,                  RBUS_GATEWAY_PRESENT,                 false,                      true}
 #endif
 };
 #endif
@@ -3870,7 +3875,11 @@ void  *handle_rbus_Subscribe()
 	if(!meshRbusEvent[i].status)
         {
             ret = rbusEvent_Subscribe(handle, meshRbusEvent[i].name, rbusSubscribeHandler, NULL, 0);
-	    if (ret != RBUS_ERROR_SUCCESS)
+#if defined(_RDKB_GLOBAL_PRODUCT_REQ_)
+	    if ( (ret != RBUS_ERROR_SUCCESS) && (meshRbusEvent[i].feature_supported) )
+#else
+        if (ret != RBUS_ERROR_SUCCESS)
+#endif /** _RDKB_GLOBAL_PRODUCT_REQ_ */
             {
                 MeshError("Rbus events subscribe failed:%s\n",meshRbusEvent[i].name);
 		sleep(2);
@@ -7718,6 +7727,18 @@ static int Mesh_Init(ANSC_HANDLE hThisObject)
 #if !defined  RDKB_EXTENDER_ENABLED && defined(GATEWAY_FAILOVER_SUPPORTED)
     rbus_get_gw_present();
 #endif
+
+#if !defined(RDKB_EXTENDER_ENABLED) && defined(GATEWAY_FAILOVER_SUPPORTED) && defined(_RDKB_GLOBAL_PRODUCT_REQ_)
+    rbusValue_t value;
+    if( RBUS_ERROR_SUCCESS == rbus_get(handle,TR181_GLOBAL_FEATURE_PARAM_GFO_SUPPORTED, &value) ) 
+    {
+        unsigned int data;
+        data = rbusValue_GetBoolean(value);
+        meshRbusEvent[MESH_RBUS_GATEWAY_PRESENT].feature_supported = data?1:0;
+        MeshInfo("rbus_get for %s: value:%s\n",TR181_GLOBAL_FEATURE_PARAM_GFO_SUPPORTED, (data?"SUPPORTED":"NOT_SUPPORTED"));
+    }
+#endif /** !(RDKB_EXTENDER_ENABLED) && (GATEWAY_FAILOVER_SUPPORTED) && (_RDKB_GLOBAL_PRODUCT_REQ_) */
+
 #if defined(WAN_FAILOVER_SUPPORTED) || defined(ONEWIFI) || defined(GATEWAY_FAILOVER_SUPPORTED)
     thread_status = 0;
     thread_status = pthread_create(&tid_sub, NULL, handle_rbus_Subscribe,NULL);
