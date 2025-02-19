@@ -60,6 +60,9 @@
        else if (blob_type == WIFI_MOTION){                             \
            CALC_TIMEOUT_CALLBACK(wifimotionsettings);                  \
        }                                                               \
+       else if (blob_type == CHANNEL_PLAN_DATA){                       \
+           CALC_TIMEOUT_CALLBACK(channel_plan);                        \
+       }                                                               \
     } while (0)
 
 #define EXECUTE_TIMEOUT(blob_type)                                     \
@@ -76,6 +79,8 @@
            EXECUTE_TIMEOUT_CALLBACK(interference);                     \
        else if (blob_type == WIFI_MOTION)                              \
            EXECUTE_TIMEOUT_CALLBACK(wifimotionsettings);               \
+       else if (blob_type == CHANNEL_PLAN_DATA)                        \
+           EXECUTE_TIMEOUT_CALLBACK(channel_plan);                     \
        } while (0)
 
 #define ROLLBACK_TIMEOUT(blob_type)                                    \
@@ -92,6 +97,8 @@
            ROLLBACK_TIMEOUT_CALLBACK(interference);                    \
        else if (blob_type == WIFI_MOTION)                              \
            ROLLBACK_TIMEOUT_CALLBACK(wifimotionsettings);              \
+       else if (blob_type == CHANNEL_PLAN_DATA)                        \
+           ROLLBACK_TIMEOUT_CALLBACK(channel_plan);                    \
        } while (0)
 
 #define FREE_TIMEOUT(blob_type)                                        \
@@ -108,6 +115,8 @@
            FREE_TIMEOUT_CALLBACK(interference);                        \
        else if (blob_type == WIFI_MOTION)                              \
            FREE_TIMEOUT_CALLBACK(wifimotionsettings);                  \
+       else if (blob_type == CHANNEL_PLAN_DATA)                        \
+           FREE_TIMEOUT_CALLBACK(channel_plan);                        \
        } while (0)
 
 pErr mesh_execute_timeout_handler(void *Data);
@@ -139,6 +148,11 @@ pErr wifimotionsettings_execute_timeout_handler(void *Data);
 size_t wifimotionsettings_calc_timeout_handler (size_t count);
 int wifimotionsettings_rollback_timeout_handler();
 void wifimotionsettings_free_timeout_handler(void *arg);
+
+pErr channel_plan_execute_timeout_handler(void *Data);
+size_t channel_plan_calc_timeout_handler (size_t count);
+int channel_plan_rollback_timeout_handler();
+void channel_plan_free_timeout_handler(void *arg);
 
 typedef size_t (*calcTimeout_fn_t) (size_t);
 typedef pErr (*executeBlobRequest_fn_t) (void*);
@@ -236,6 +250,125 @@ void ai_blob_dump(ai_doc_t *ai)
     MeshInfo("The transaction id is %d\n", ai->transaction_id);
     MeshInfo("The version is %lu\n", (long)ai->version);
     MeshInfo("The subdoc_name is %s\n", ai->subdoc_name);
+}
+
+void free_channel_keepout_global() {
+    if (g_pMeshAgent->keepout_channel_data != NULL) {
+        if (g_pMeshAgent->keepout_channel_data->subdoc_name != NULL) {
+            free(g_pMeshAgent->keepout_channel_data->subdoc_name);
+            g_pMeshAgent->keepout_channel_data->subdoc_name = NULL;
+        }
+        if (g_pMeshAgent->keepout_channel_data->keepout_channel_list) {
+            if (g_pMeshAgent->keepout_channel_data->keepout_channel_list->plan_id)
+                free(g_pMeshAgent->keepout_channel_data->keepout_channel_list->plan_id);
+            if (g_pMeshAgent->keepout_channel_data->keepout_channel_list->config.radio6G.ko_channel_160)
+                free(g_pMeshAgent->keepout_channel_data->keepout_channel_list->config.radio6G.ko_channel_160);
+            if (g_pMeshAgent->keepout_channel_data->keepout_channel_list->config.radio6G.ko_channel_320)
+                free(g_pMeshAgent->keepout_channel_data->keepout_channel_list->config.radio6G.ko_channel_320);
+            if (g_pMeshAgent->keepout_channel_data->keepout_channel_list->config.radio6G.ko_channel_80)
+                free(g_pMeshAgent->keepout_channel_data->keepout_channel_list->config.radio6G.ko_channel_80);
+            free(g_pMeshAgent->keepout_channel_data->keepout_channel_list);
+	    g_pMeshAgent->keepout_channel_data->keepout_channel_list = NULL;
+        }
+        free(g_pMeshAgent->keepout_channel_data);
+	g_pMeshAgent->keepout_channel_data = NULL;
+    }
+}
+
+void keepout_channel_radio_config_copy(radio_keepout_channels * l_radio, radio_keepout_channels *global_radio) {
+    if (!l_radio || !global_radio) {
+        return;
+    }
+    global_radio->n_ko_channel_160 = l_radio->n_ko_channel_160;
+    global_radio->n_ko_channel_320 = l_radio->n_ko_channel_320;
+    global_radio->n_ko_channel_80 = l_radio->n_ko_channel_80;
+    if ((global_radio->n_ko_channel_160 > 0) && (l_radio->ko_channel_160 != NULL)) {
+        global_radio->ko_channel_160 = (int *)calloc(global_radio->n_ko_channel_160,sizeof(int));
+        if (!global_radio->ko_channel_160) {
+            MeshError("%s %d : Memory allocation failed.\n",__FUNCTION__,__LINE__);
+            free_channel_keepout_global();
+            return ;
+        }
+        memcpy(global_radio->ko_channel_160,l_radio->ko_channel_160,(global_radio->n_ko_channel_160 * sizeof(int)));
+    }
+    if ((global_radio->n_ko_channel_320 > 0) && (l_radio->ko_channel_320 != NULL)) {
+        global_radio->ko_channel_320 = (int *)calloc(global_radio->n_ko_channel_320,sizeof(int));
+        if (!global_radio->ko_channel_320) {
+            MeshError("%s %d : Memory allocation failed.\n",__FUNCTION__,__LINE__);
+            free_channel_keepout_global();
+            return ;
+        }
+        memcpy(global_radio->ko_channel_320,l_radio->ko_channel_320,(global_radio->n_ko_channel_320 * sizeof(int)));
+    }
+    if ((global_radio->n_ko_channel_80 > 0) && (l_radio->ko_channel_80 != NULL)) {
+        global_radio->ko_channel_80 = (int *)calloc(global_radio->n_ko_channel_80,sizeof(int));
+        if (!global_radio->ko_channel_80) {
+            MeshError("%s %d : Memory allocation failed.\n",__FUNCTION__,__LINE__);
+            free_channel_keepout_global();
+            return ;
+        }
+        memcpy(global_radio->ko_channel_80,l_radio->ko_channel_80,(global_radio->n_ko_channel_80 * sizeof(int)));
+    }
+}
+
+void keepout_channel_copy_to_global(channel_keep_out_doc_t *channel_keep_out_doc) {
+    errno_t rc = -1;    
+    int size = 0;
+    if (channel_keep_out_doc == NULL) {
+        MeshError("channel_keep_out_doc_t is NULL\n");
+        return;
+    }
+    channel_keep_out *channel_plan;
+    
+    /*If memory was allocated to g_pMeshAgent->keepout_channel_data during
+     * initialization, free that memory before reallocating it, to avoid heap corruption*/
+    free_channel_keepout_global();
+    g_pMeshAgent->keepout_channel_data = (channel_keep_out_doc_t *)calloc(1,sizeof(channel_keep_out_doc_t));
+    if (!g_pMeshAgent->keepout_channel_data) {
+        MeshError("%s %d : Memory allocation failed.\n",__FUNCTION__,__LINE__);
+        return;
+    }
+    g_pMeshAgent->keepout_channel_data->transaction_id = channel_keep_out_doc->transaction_id;
+    g_pMeshAgent->keepout_channel_data->version = channel_keep_out_doc->version;
+    g_pMeshAgent->keepout_channel_data->subdoc_name = (char *)calloc(strlen(channel_keep_out_doc->subdoc_name)+1,sizeof(char));
+    if (!g_pMeshAgent->keepout_channel_data->subdoc_name) {
+        MeshError("%s %d : Memory allocation failed.\n",__FUNCTION__,__LINE__);
+        free_channel_keepout_global();
+        return;
+    }
+    size = strlen(channel_keep_out_doc->subdoc_name);
+    rc = strcpy_s(g_pMeshAgent->keepout_channel_data->subdoc_name,size+1,channel_keep_out_doc->subdoc_name);
+    if (rc != EOK) 
+        MeshError("%s Error in copying.\n",__func__);
+
+    channel_plan = (channel_keep_out *)calloc(1,sizeof(channel_keep_out));
+    if (!channel_plan) {
+        MeshError("%s %d : Memory allocation failed.\n",__FUNCTION__,__LINE__);
+        free_channel_keepout_global();
+        return;
+    }
+    g_pMeshAgent->keepout_channel_data->keepout_channel_list = channel_plan;
+    if (channel_keep_out_doc->keepout_channel_list == NULL) {
+        MeshError("Received empty blob\n");
+        free_channel_keepout_global();
+        return;
+    }
+    channel_plan->priority =  channel_keep_out_doc->keepout_channel_list->priority;
+    if (channel_keep_out_doc->keepout_channel_list->plan_id != NULL) {
+        size = strlen(channel_keep_out_doc->keepout_channel_list->plan_id);
+        channel_plan->plan_id = (char *) calloc (size+1,sizeof(char)); 
+        if (!channel_plan->plan_id) {
+            MeshError("%s %d : Memory allocation failed.\n",__FUNCTION__,__LINE__);
+	    free_channel_keepout_global();
+            return;
+        }
+        rc = strcpy_s(channel_plan->plan_id,size+1,channel_keep_out_doc->keepout_channel_list->plan_id);
+        if (rc != EOK)
+            MeshError("%s Error in copying.\n",__func__);
+    }
+    keepout_channel_radio_config_copy(&channel_keep_out_doc->keepout_channel_list->config.radio6G,&channel_plan->config.radio6G);
+    keepout_channel_radio_config_copy(&channel_keep_out_doc->keepout_channel_list->config.radio5G,&channel_plan->config.radio5G);
+    keepout_channel_radio_config_copy(&channel_keep_out_doc->keepout_channel_list->config.radio2G,&channel_plan->config.radio2G);
 }
 
 bool  mesh_msgpack_decode(char* pString, int decode_size, eBlobType type)
@@ -417,6 +550,28 @@ bool  mesh_msgpack_decode(char* pString, int decode_size, eBlobType type)
                 ret = FALSE;
             }
         }
+        else if (type == CHANNEL_PLAN_DATA)
+        {
+            channel_keep_out_doc_t *keepout_channel_data = NULL;
+            keepout_channel_data = (channel_keep_out_doc_t *) blob_data_convert( decodeMsg, size+1,CHANNEL_PLAN_DATA);
+            if (keepout_channel_data != NULL ) {
+                char* payload = channel_plan_event_data_get(keepout_channel_data);
+                if (payload) {
+                    keepout_channel_copy_to_global(keepout_channel_data);
+                    save_channel_plan_tofile(payload);
+                 }
+                if (!push_blob_request("channelplan",keepout_channel_data,keepout_channel_data->version,keepout_channel_data->transaction_id,CHANNEL_PLAN_DATA))
+                {
+                    MeshInfo("push_blob_request failed for CHANNEL_PLAN_DATA\n");
+                    destroy_channelplandoc(keepout_channel_data);
+                    ret = FALSE;
+                } 
+                if (payload) {
+                    publishRBUSEvent(CHANNEL_PLAN_DATA_EVENT, (void *)payload,handle);
+                    free(payload);
+                }
+            }
+        }
     }
     else
     {
@@ -534,7 +689,7 @@ int setBlobVersion(char* subdoc,uint32_t version)
 
 void webConfigFrameworkInit()
 {
-    char *sub_docs[SUBDOC_COUNT+1]= {"mesh","meshsteeringprofiles","clienttosteeringprofile","wifistatsconfig","mwoconfigs","interference","wifimotionsettings",(char *) 0 };
+    char *sub_docs[SUBDOC_COUNT+1]= {"mesh","meshsteeringprofiles","clienttosteeringprofile","wifistatsconfig","mwoconfigs","interference","wifimotionsettings","channelplan",(char *) 0 };
     int i;
 
     blobRegInfo *blobData;
@@ -1050,5 +1205,60 @@ size_t mesh_calc_timeout_handler(size_t numOfEntries)
 {
     MeshInfo("In webconf_Mesh_Timeout_Handler numOfEntried = %lu\n", (long unsigned int) numOfEntries);
     return MESH_DEFAULT_TIMEOUT;
+}
+
+pErr channel_plan_execute_timeout_handler(void *Data)
+{
+    MeshInfo("In channel_plan_execute_timeout_handler");
+    channel_keep_out_doc_t *keepout_channel_data = (channel_keep_out_doc_t *)Data;
+    pErr execRetVal = NULL;
+
+    if (keepout_channel_data == NULL)
+    {
+        MeshError("%s : Data is empty\n",__FUNCTION__);
+        return execRetVal;
+    }
+
+    execRetVal = (pErr) malloc (sizeof(Err));
+    if (execRetVal == NULL )
+    {
+        MeshError("%s : malloc failed\n",__FUNCTION__);
+         return execRetVal;
+    }
+
+    memset(execRetVal,0,sizeof(Err));
+    execRetVal->ErrorCode = BLOB_EXEC_SUCCESS;
+    snprintf(execRetVal->ErrorMsg,sizeof(execRetVal->ErrorMsg) - 1, "%s","enabled");
+    return execRetVal;
+}
+
+size_t channel_plan_calc_timeout_handler (size_t count)
+{
+    MeshInfo("In channel_plan_calc_timeout_handler numOfEntried = %lu\n", (long unsigned int) count);
+    return MESH_DEFAULT_TIMEOUT;
+}
+
+int channel_plan_rollback_timeout_handler()
+{
+    MeshInfo("In channel_plan_rollback_timeout_handler\n");
+    return 0 ;
+}
+
+void channel_plan_free_timeout_handler(void *arg)
+{
+    MeshInfo("In channel_plan_free_timeout_handler\n");
+    execData *blob_exec_data  = (execData*) arg;
+
+    if (blob_exec_data != NULL)
+    {
+        channel_keep_out_doc_t *keepout_channel_data = (channel_keep_out_doc_t *) blob_exec_data->user_data;
+        if (keepout_channel_data != NULL)
+        {
+            destroy_channelplandoc(keepout_channel_data);
+        }
+        free(blob_exec_data);
+        blob_exec_data = NULL ;
+    }
+    return;
 }
 

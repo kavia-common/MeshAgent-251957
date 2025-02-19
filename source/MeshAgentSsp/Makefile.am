@@ -23,7 +23,7 @@ ACLOCAL_AMFLAGS = -I m4
 lib_LTLIBRARIES = libMeshAgentSsp.la
 
 libMeshAgentSsp_la_CPPFLAGS = -I$(top_srcdir)/source/MeshAgentCore -I$(top_srcdir)/source/MeshAgentSsp -I$(top_srcdir)/source/MeshAgentDiagnostics -I$(top_srcdir)/source/include -I${PKG_CONFIG_SYSROOT_DIR}$(includedir)/ovsagent -I${PKG_CONFIG_SYSROOT_DIR}$(includedir)/rbus
-libMeshAgentSsp_la_SOURCES = ssp_messagebus_interface.c ssp_main.c ssp_action.c dm_pack_datamodel.c plugin_main.c cosa_meshagent_internal.c cosa_meshagent_dml.c cosa_apis_util.c cosa_mesh_apis.c mesh_client_table.c cosa_webconfig_api.c helpers.c cosa_mesh_parodus.c ethpod_error_det.c mesh_rbus.c
+libMeshAgentSsp_la_SOURCES = ssp_messagebus_interface.c ssp_main.c ssp_action.c dm_pack_datamodel.c plugin_main.c cosa_meshagent_internal.c cosa_meshagent_dml.c cosa_apis_util.c cosa_mesh_apis.c mesh_client_table.c cosa_webconfig_api.c helpers.c cosa_mesh_parodus.c ethpod_error_det.c mesh_rbus.c keepout_json_helpers.c
 libMeshAgentSsp_la_LDFLAGS = -lccsp_common -ldl -rdynamic -lutapi -lutctx -lulog -lwebconfig_framework -llibparodus -lmsgpackc -ltrower-base64 -lprint_uptime -lsecure_wrapper -lz -lpthread -lrt $(SYSTEMD_LDFLAGS) -lrbus
 libMeshAgentSsp_la_LIBADD = $(top_builddir)/source/MeshAgentDiagnostics/libXmeshDiags.la
 

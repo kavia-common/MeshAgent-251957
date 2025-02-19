@@ -52,7 +52,8 @@ meshblob_name_t  meshBlobNameArr[] = {
     {WIFI_CONFIG,                      "wificonfig_stat"},
     {CONFIGS,                          "mwoconfigs"},
     {INTERFERENCE,                     "interference"},
-    {WIFI_MOTION,                      "wifimotionsettings"}
+    {WIFI_MOTION,                      "wifimotionsettings"},
+    {CHANNEL_PLAN_DATA,                "channelplan"}
 };
 
 static c_item_t map_ovsdb_reject_detection[] = {
@@ -166,7 +167,8 @@ void* helper_convert( const void *buf, size_t len,
                 if( NULL != wrapper && 0 != strcmp(wrapper,"parameters"))
                 {
                     if((strcmp(wrapper,"DeviceToSteeringProfile")== 0) ||
-                       (strcmp(wrapper,"mwoconfigs") == 0) ||  (strcmp(wrapper,"interference") == 0))
+                       (strcmp(wrapper,"mwoconfigs") == 0) ||  (strcmp(wrapper,"interference") == 0) ||
+                       (strcmp(wrapper,"channelplan")))
                         inner =  &msg.data.via.map.ptr->val;
                     else
                         inner = __finder( wrapper, expect_type, &msg.data.via.map );
@@ -423,6 +425,24 @@ void save_ai_profile_tofile(ai_doc_t *ai)
 
     free(string);
     cJSON_Delete(root);
+}
+
+void save_channel_plan_tofile(char * payload) {
+    if (!payload) {
+        MeshError("%s payload is NULL\n",__FUNCTION__);
+        return;
+    }
+    FILE *file = fopen(CHANNEL_KEEPOUT_FILE, "w");
+
+    if (file == NULL) {
+        MeshInfo("Error opening file!\n");
+        return ;
+    }
+ 
+    if (fprintf(file, "%s", payload) < 0) {
+        MeshError("%s failed to write to a file.\n",__FUNCTION__);
+    }
+    fclose(file);
 }
 
 void save_steering_profile_tofile(sp_doc_t *sp)
@@ -733,6 +753,11 @@ void* blob_data_convert( const void *buf, size_t len, eBlobType blob_type )
             process = process_wfmdoc;
             destroy = destroy_wfmdoc;
         break;
+        case CHANNEL_PLAN_DATA:
+            blob_size = sizeof(channel_keep_out_doc_t); 
+            process   = process_channelplandoc;
+            destroy   = destroy_channelplandoc;
+        break;
         default:
         break;
     }
@@ -802,6 +827,10 @@ msgpack_object* __finder( const char *name,
 {
     uint32_t i;
 
+    if (map == NULL) {
+        MeshInfo("map obeject is NULL\n");
+        return NULL;
+    }
     for( i = 0; i < map->size; i++ )
     {
         if( MSGPACK_OBJECT_STR == map->ptr[i].key.type )
@@ -965,6 +994,252 @@ int process_wfmdoc(void *data,int num, ... )
     if (0 != process_wfmdocparams( wfm,mapobj ))
     {
         return -1;
+    }
+    return 0;
+}
+
+void destroy_channelplandoc(void *data)
+{
+    channel_keep_out_doc_t *keepout_channel_data = (channel_keep_out_doc_t *)data;
+    if (keepout_channel_data != NULL) {
+        if (keepout_channel_data->subdoc_name) {
+            free(keepout_channel_data->subdoc_name);
+            keepout_channel_data->subdoc_name = NULL;
+        }
+        if (keepout_channel_data->keepout_channel_list != NULL) {
+            if (keepout_channel_data->keepout_channel_list->plan_id != NULL) {
+                free(keepout_channel_data->keepout_channel_list->plan_id);
+		keepout_channel_data->keepout_channel_list->plan_id = NULL;
+            }
+            if (keepout_channel_data->keepout_channel_list->config.radio6G.ko_channel_160 != NULL)
+                free(keepout_channel_data->keepout_channel_list->config.radio6G.ko_channel_160);
+            if (keepout_channel_data->keepout_channel_list->config.radio6G.ko_channel_320 != NULL)
+                free(keepout_channel_data->keepout_channel_list->config.radio6G.ko_channel_320);
+            if (keepout_channel_data->keepout_channel_list->config.radio6G.ko_channel_80 != NULL)
+                free(keepout_channel_data->keepout_channel_list->config.radio6G.ko_channel_80);
+            if (keepout_channel_data->keepout_channel_list->config.radio5G.ko_channel_160 != NULL)
+                free(keepout_channel_data->keepout_channel_list->config.radio5G.ko_channel_160);
+            if (keepout_channel_data->keepout_channel_list->config.radio5G.ko_channel_320 != NULL)
+                free(keepout_channel_data->keepout_channel_list->config.radio5G.ko_channel_320);
+            if (keepout_channel_data->keepout_channel_list->config.radio5G.ko_channel_80 != NULL)
+                free(keepout_channel_data->keepout_channel_list->config.radio5G.ko_channel_80);
+            if (keepout_channel_data->keepout_channel_list->config.radio2G.ko_channel_160 != NULL)
+                free(keepout_channel_data->keepout_channel_list->config.radio2G.ko_channel_160);
+            if (keepout_channel_data->keepout_channel_list->config.radio2G.ko_channel_320 != NULL)
+                free(keepout_channel_data->keepout_channel_list->config.radio2G.ko_channel_320);
+            if (keepout_channel_data->keepout_channel_list->config.radio2G.ko_channel_80 != NULL)
+                free(keepout_channel_data->keepout_channel_list->config.radio2G.ko_channel_80);
+
+            free(keepout_channel_data->keepout_channel_list);
+            keepout_channel_data->keepout_channel_list = NULL;
+        }
+        free(keepout_channel_data);
+        keepout_channel_data = NULL;
+    }
+}
+
+/*basic channel validator that checks only the boundaries for each radio*/
+
+bool radio_channel_validator (int channel, radio_type_t radio_type) {
+     if (radio_type == RADIO_TYPE_6G) {
+         if (channel >=1 && channel <= 229) {
+             return 1;
+         }
+     } else if (radio_type == RADIO_TYPE_5G) {
+         if (channel >=36 && channel <= 165) {
+             return 1;
+         }
+     } else if (radio_type == RADIO_TYPE_2G) {
+         if (channel >=1 && channel <= 11) {
+             return 1;
+         }
+     } 
+     return 0;
+}
+
+int process_config_radio_params(radio_keepout_channels *radio,msgpack_object_map *map,radio_type_t radio_type)
+{
+    int left = map->size;
+    msgpack_object_kv *p;
+    p = map->ptr;
+    if (p == NULL) {
+        MeshInfo("msgpack_object_map is NULL\n");
+        return -1;
+    }
+    while (0 < left--)
+    {
+        if (MSGPACK_OBJECT_STR == p->key.type)
+        {
+            if (MSGPACK_OBJECT_ARRAY == p->val.type)
+            {
+                if (0 == match(p,"160"))
+                {
+                    radio->n_ko_channel_160 = p->val.via.array.size;
+                    radio->ko_channel_160 = (int *) calloc (radio->n_ko_channel_160,sizeof(int));
+                    if (radio->ko_channel_160 == NULL) {
+                        MeshInfo("memory allocation failed for radio interface");
+                        return -1;
+                    }
+                    for (uint32_t i = 0; i < p->val.via.array.size; i++) {
+                        if (radio_channel_validator(p->val.via.array.ptr[i].via.u64,radio_type))
+                            radio->ko_channel_160[i] = p->val.via.array.ptr[i].via.u64;  
+                    }
+                }
+                if (0 == match(p,"320"))
+                {
+                    radio->n_ko_channel_320 = p->val.via.array.size;
+                    radio->ko_channel_320 = (int *) calloc (radio->n_ko_channel_320,sizeof(int));
+                    if (radio->ko_channel_320 == NULL) {
+                        MeshInfo("memory allocation failed for radio interface");
+                        return -1;
+                    }
+                    for (uint32_t i = 0; i < p->val.via.array.size; i++) {
+                        if (radio_channel_validator(p->val.via.array.ptr[i].via.u64,radio_type))
+                            radio->ko_channel_320[i] = p->val.via.array.ptr[i].via.u64;
+                    }
+                }
+            }
+        }
+        p++;
+    }
+    return 0;
+}
+
+int prcoess_config_params (channel_keep_out *channel_plan,msgpack_object_map *map)
+{
+    if (channel_plan == NULL || map == NULL) {
+        return -1;
+    }
+    int left = map->size;
+    msgpack_object_kv *p;
+    p = map->ptr;
+    if (p == NULL) {
+        return -1;
+    }
+    while(0 < left--)
+    {
+        if (MSGPACK_OBJECT_STR == p->key.type)
+        {
+            if (MSGPACK_OBJECT_MAP == p->val.type)
+            {
+                if (0 == match(p, "radio6G"))
+                {
+                    process_config_radio_params(&channel_plan->config.radio6G,&p->val.via.map,RADIO_TYPE_6G);
+                }
+                if (0 == match(p, "radio5G"))
+                {
+                    process_config_radio_params(&channel_plan->config.radio5G,&p->val.via.map,RADIO_TYPE_5G);
+                }
+                if (0 == match(p, "radio2G"))
+                {
+                    process_config_radio_params(&channel_plan->config.radio2G,&p->val.via.map,RADIO_TYPE_2G);
+                }
+            }
+        }
+        p++;
+    }
+    return 0;
+}
+
+int process_channel_plan_params (channel_keep_out * channel_plan, msgpack_object_map *mapobj)
+{
+    if (channel_plan== NULL || mapobj == NULL) {
+        return -1;
+    }
+    int left = mapobj->size;
+    msgpack_object_kv *p;
+    char *val;
+    p = mapobj->ptr;
+    if (p == NULL) {
+        return -1;
+    }
+    while(0 < left--)
+    {
+        if( MSGPACK_OBJECT_STR == p->key.type )
+        {
+            if (MSGPACK_OBJECT_POSITIVE_INTEGER == p->val.type)
+            {
+                if (0 == match(p, "priority"))
+                {
+                    channel_plan->priority = p->val.via.u64;
+                }
+            }
+            if (MSGPACK_OBJECT_STR == p->val.type)
+            {
+                if (0 == match(p, "planId"))
+                {
+                    val = strndup( p->val.via.str.ptr, p->val.via.str.size );
+                    if (val) {
+                        channel_plan->plan_id = (char *)calloc((p->val.via.str.size),sizeof(char));
+                        if (!channel_plan->plan_id) {
+                            MeshInfo("Memory allocation failed for plan_id\n");
+                            free(val);
+                            return -1;
+                        }
+                        int rc = strcpy_s(channel_plan->plan_id,(p->val.via.str.size+1),val);
+                        if (rc != EOK)
+                        {
+                            ERR_CHK(rc);
+                            MeshError("Error in copying\n");
+                        }
+                        free(val);
+                    }
+                }
+            }
+            if (MSGPACK_OBJECT_MAP == p->val.type)
+            {
+                if (0 == match(p, "config"))
+                {
+                    if (prcoess_config_params(channel_plan,&p->val.via.map) != 0) 
+                        MeshInfo("prcoess_config_params failed \n");
+                }
+            }
+        }
+        p++;
+    }
+    return 0;
+}
+
+int process_channelplandoc(void *data,int num, ... )
+{
+    va_list valist;
+    msgpack_object_kv *p;
+    channel_keep_out_doc_t *keepout_channel_data = (channel_keep_out_doc_t *)data;
+
+    va_start(valist, num);
+
+    msgpack_object *obj = va_arg(valist, msgpack_object *);
+    msgpack_object_map *mapobj = &obj->via.map;
+
+    msgpack_object *obj1 = va_arg(valist, msgpack_object *);
+    keepout_channel_data->subdoc_name = strndup( obj1->via.str.ptr, obj1->via.str.size );
+
+    msgpack_object *obj2 = va_arg(valist, msgpack_object *);
+    keepout_channel_data->version = (uint32_t) obj2->via.u64;
+
+    msgpack_object *obj3 = va_arg(valist, msgpack_object *);
+    keepout_channel_data->transaction_id = (uint16_t) obj3->via.u64;
+
+    va_end(valist);
+
+    p = mapobj->ptr;
+    if (p == NULL) {
+        return -1;
+    }
+    int left = mapobj->size;
+    while( (0 < left--) ) {
+        if (MSGPACK_OBJECT_STR == p->key.type) {
+            if (MSGPACK_OBJECT_MAP == p->val.type) {
+                if (0 == match(p, "channelKeepOut")) {
+                    keepout_channel_data->keepout_channel_list = (channel_keep_out *)calloc(1,sizeof(channel_keep_out));
+                    if (0 != process_channel_plan_params(keepout_channel_data->keepout_channel_list,&p->val.via.map)) {
+                        MeshInfo("processing channel_keepout is failed");
+                        return -1;
+                    }
+                }
+            }
+        }
+        p++;
     }
     return 0;
 }

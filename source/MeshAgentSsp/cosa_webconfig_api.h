@@ -29,8 +29,9 @@
 #include <ctype.h>
 #include <webconfig_framework.h>
 #include <stdbool.h>
+#include <cjson/cJSON.h>
 
-#define SUBDOC_COUNT 7
+#define SUBDOC_COUNT 8
 
 #define MESH_CACHE_SIZE 4
 #define BLOCK_SIZE 32
@@ -117,7 +118,8 @@ typedef enum {
     WIFI_CONFIG,
     CONFIGS,
     INTERFERENCE,
-    WIFI_MOTION
+    WIFI_MOTION,
+    CHANNEL_PLAN_DATA 
 }eBlobType;
 
 typedef enum {
@@ -395,6 +397,33 @@ typedef struct {
     clients_t    *clients;
 } dp_doc_t;
 
+typedef struct {
+    int *ko_channel_160;
+    int n_ko_channel_160;
+    int *ko_channel_320;
+    int n_ko_channel_320;
+    int *ko_channel_80;
+    int n_ko_channel_80;
+} radio_keepout_channels;
+
+typedef struct {
+    int priority;
+    char *plan_id;
+    struct {
+        radio_keepout_channels radio6G;
+        radio_keepout_channels radio5G;
+        radio_keepout_channels radio2G;
+    } config;
+} channel_keep_out;
+
+typedef struct {
+    char *       subdoc_name;
+    uint32_t     version;
+    uint16_t     transaction_id;
+    int          count;
+    channel_keep_out    *keepout_channel_list;
+}channel_keep_out_doc_t;
+
 typedef union {
     char *string_value;
     bool boolean_value;
@@ -481,4 +510,9 @@ bool  mesh_msgpack_decode(char* pString, int decode_size, eBlobType type);
 void deviceprofile_blob_dump(dp_doc_t *dp);
 void steeringprofile_blob_dump(sp_doc_t *sp);
 bool push_blob_request(char * name, void *data, uint32_t version, uint16_t transaction_id,eBlobType blob_type);
+void channel_keepout_doc_init(char *buffer);
+void channel_keepout_radio_config_init(cJSON * json_radio,radio_keepout_channels *radio);
+char *channel_plan_event_data_get(channel_keep_out_doc_t *keepout_channel_data);
+bool channel_keepout_init();
+void free_channel_keepout_global();
 #endif

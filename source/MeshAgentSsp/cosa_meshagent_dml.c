@@ -1802,4 +1802,23 @@ MeshAgent_Rollback
     return 0;
 }
 
+BOOL
+ChannelPlan_SetParamStringValue
+    (
+        ANSC_HANDLE                 hInsContext,
+        char*                       ParamName,
+        char*                       pString
+    )
+{
+    UNREFERENCED_PARAMETER(hInsContext);
+    BOOL ret = TRUE;
+
+    if (strcmp(ParamName, "Data") == 0) {
+        ret = mesh_msgpack_decode(pString,2500,CHANNEL_PLAN_DATA);
+    } else { 
+        MeshError("Unsupported Namespace:%s\n", ParamName);
+        return FALSE;
+    }
+    return ret;
+}
 

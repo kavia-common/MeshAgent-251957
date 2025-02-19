@@ -24,6 +24,7 @@
 #include "ansc_platform.h"
 #include "ansc_string_util.h"
 #include "meshsync_msgs.h"
+#include "cosa_webconfig_api.h"
 
 
 typedef  struct
@@ -54,6 +55,7 @@ _COSA_DATAMODEL_MESHAGENT
     BOOL                        dscpInheritRfcEnable;
     BOOL                        IsdscpConfigEnabled;
     BOOL                        IsPodConnect;
+    channel_keep_out_doc_t      *keepout_channel_data;
 }
 COSA_DATAMODEL_MESHAGENT,  *PCOSA_DATAMODEL_MESHAGENT;
 

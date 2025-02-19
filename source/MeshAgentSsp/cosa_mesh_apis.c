@@ -44,6 +44,7 @@
 #include <fcntl.h>
 #include <rbus.h>
 #include <sys/inotify.h>
+#include <cjson/cJSON.h>
 #ifdef WAN_FAILOVER_SUPPORTED
 #include "ccsp_psm_helper.h"
 #include "xmesh_diag.h"
@@ -250,6 +251,7 @@ rbusDataElement_t meshRbusDataElements[NUM_OF_RBUS_PARAMS] = {
 	{EVENT_MESH_BACKHAUL_IFNAME, RBUS_ELEMENT_TYPE_EVENT, {rbusGetStringHandler, NULL, NULL, NULL, rbusEventSubHandler, NULL}},
         {EVENT_MESH_ETHERNETBHAUL_UPLINK, RBUS_ELEMENT_TYPE_EVENT, {rbusGetBoolHandler, NULL, NULL, NULL, rbusEventSubHandler, NULL}}
 #endif
+        ,{EVENT_CHANNEL_PLAN_DATA, RBUS_ELEMENT_TYPE_EVENT, {rbusGetStringHandler, NULL, NULL, NULL, rbusEventSubHandler, NULL}}
 };
 
 #if defined(WAN_FAILOVER_SUPPORTED) || defined(ONEWIFI) || defined(GATEWAY_FAILOVER_SUPPORTED)
@@ -3293,6 +3295,21 @@ rbusError_t rbusGetStringHandler(rbusHandle_t handle, rbusProperty_t property, r
         payload = client_profile_event_data_get();
         if(payload)
             rbusValue_SetString(value,payload);
+    }
+    else if (strcmp(name,EVENT_CHANNEL_PLAN_DATA) == 0)
+    {
+        channel_keep_out_doc_t  *keepout_channel_data;
+        keepout_channel_data = g_pMeshAgent->keepout_channel_data;
+        if (keepout_channel_data != NULL) {
+            payload = channel_plan_event_data_get(keepout_channel_data);
+            if (payload) {
+                rbusValue_SetString(value,payload);
+            }
+            else {
+                payload = strdup("{}");
+                rbusValue_SetString(value,payload);
+            } 
+        }
     }
     else
     {
@@ -7570,7 +7587,6 @@ static void Mesh_InitClientList(void)
     }
 }
 
-
 /**
  *  @brief Mesh Agent Initialize code
  *
@@ -7753,6 +7769,10 @@ static int Mesh_Init(ANSC_HANDLE hThisObject)
 #else
     MeshInfo("%s: OvsAgentApi is not integrated in this platform yet\n", __FUNCTION__);
 #endif
+
+    if (!channel_keepout_init()) {
+        MeshError("channel_keepout_init failed..\n");
+    }
 
     // MeshInfo("Exiting from %s\n",__FUNCTION__);
     return status;
