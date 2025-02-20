@@ -132,6 +132,21 @@ bool Mesh_SetMeshWifiOptimizationMqttBroker(char *broker, bool init, bool commit
 bool Mesh_SetMeshCaCert(bool enable, bool init, bool commitSyscfg);
 
 /**
+ * @brief Mesh Agent enable/disable DscpInheritKernelModule
+ *
+ * This function will set  dscp_inherit kernel module rfc
+ */
+bool Mesh_SetMeshDscpInheritKernelModule(bool enable, bool init, bool commitSyscfg);
+
+/**
+ * @brief Mesh Agent handle dscp inherit kernel module
+ *
+ * This function will insert and remove dscp kernel module based
+ * on the rfc.
+ */
+bool Mesh_handleDscpInheritKernelModule(bool enable);
+
+/**
  * @brief Mesh Agent Ge tEnable/Disable
  *
  * This function will enable/disable the Mesh service

@@ -51,6 +51,9 @@ _COSA_DATAMODEL_MESHAGENT
     BOOL                        meshClientProfileReceived;
     BOOL                        meshwifiMotionEnable;
     BOOL                        IsComodoCaCertEnabled;
+    BOOL                        dscpInheritRfcEnable;
+    BOOL                        IsdscpConfigEnabled;
+    BOOL                        IsPodConnect;
 }
 COSA_DATAMODEL_MESHAGENT,  *PCOSA_DATAMODEL_MESHAGENT;
 

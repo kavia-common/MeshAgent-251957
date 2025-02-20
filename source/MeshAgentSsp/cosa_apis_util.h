@@ -47,6 +47,9 @@
 #define      TARGET_EXTENDER_TYPE (1 << 1)
 #define      TARGET_GW_TYPE       (1 << 0)
 
+#define MAC_SIZE 18
+#define MAX_MACS     3
+
 #ifndef RDK_LED_MANAGER_EXIST
 typedef enum {
     SOLID = 0,
@@ -81,6 +84,11 @@ typedef struct _MeshStaStatus_node
 }MeshStaStatus_node;
 
 #endif
+typedef struct _MeshDscp
+{
+    unsigned char mac_addresses[MAX_MACS][MAC_SIZE];
+    int dscp_value[MAX_MACS];
+}MeshDscp;
 
 typedef struct { unsigned char addr[MAX_IPV4_BYTES]; } os_ipaddr_t;
 

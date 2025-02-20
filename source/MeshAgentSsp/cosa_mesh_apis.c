@@ -117,6 +117,8 @@ const int MAX_MESSAGES=10;  // max number of messages the can be in the queue
 #define LS_READ_TIMEOUT_MS 2000
 #define ETH_EBHAUL  "ethpod"
 #define MQTT_LOCAL_MQTT_BROKER "192.168.245.254:1883"
+#define MAX_BUF_SIZE 256
+#define VERSION_BUFF 64
 
 #define OVS_ENABLED    "/sys/module/openvswitch"
 
@@ -140,6 +142,9 @@ int sysevent_fd_gs;
 token_t sysevent_token_gs;
 token_t sysevent_token;
 static pthread_t sysevent_tid;
+
+int mac_index = 0;
+MeshDscp dscp_mac_list;
 
 const char urlOld[] = "NOC-URL-DEV";
 const char urlDefault[] = "NOC-URL-PROD";
@@ -363,7 +368,9 @@ MeshSync_MsgItem meshSyncMsgArr[] = {
   ,
   {MESH_EBH_STATUS,                       "MESH_EBH_STATUS",                      "ebh_status"},
   {MESH_EBH_INFO,                         "MESH_EBH_INFO",                        "ebh_info"},
-  {MESH_WIFI_DYNAMIC_PROFILE,             "MESH_WIFI_DYNAMIC_PROFILE",            "wifiDynamicProfile"}
+  {MESH_WIFI_DYNAMIC_PROFILE,             "MESH_WIFI_DYNAMIC_PROFILE",            "wifiDynamicProfile"},
+  {MESH_FIREWALL_START,                   "MESH_FIREWALL_START",                  "firewall-status"},
+  {MESH_DSCP_INHERIT_ENABLE,              "MESH_DSCP_INHERIT_ENABLE",             "dscp_inherit_enable"}
     };
 typedef struct
 {
@@ -924,6 +931,19 @@ static void Mesh_ProcessSyncMessage(MeshSync rxMsg)
 #ifdef WAN_FAILOVER_SUPPORTED
     case MESH_BACKUP_NETWORK:
     {
+        int rc =-1;
+
+        if (g_pMeshAgent->IsPodConnect != true)
+        {
+            if (g_pMeshAgent->dscpInheritRfcEnable && g_pMeshAgent->IsdscpConfigEnabled)
+            {
+                rc= v_secure_system("systemctl start greinheritance.service");
+                if (!WIFEXITED(rc) || WEXITSTATUS(rc) != 0)
+                     MeshError("Failed systemctl start greinheritance.service  rc = %d\n",WEXITSTATUS(rc));
+                 MeshInfo("Insert kernel module xmeshgre.ko \n");
+            }
+            g_pMeshAgent->IsPodConnect = true;
+        }
         Mesh_backup_network(rxMsg.data.networkType.ifname, rxMsg.data.networkType.type, rxMsg.data.networkType.status);
     }
     break;
@@ -2933,6 +2953,65 @@ bool Mesh_SetMeshCaCert(bool enable, bool init, bool commitSyscfg)
 
         //Send this as an syc msg to plume manager
         Mesh_sendCaCert(enable);
+    }
+    return TRUE;
+}
+
+/**
+ * @brief Mesh Agent dscp inherit kernel module Enable/Disable
+ *
+ * This function will enable dscp kernel module to inherit gre encapsulated packet
+ * with inner ip header dscp flag value to outer ip header dscp value.
+ */
+bool Mesh_SetMeshDscpInheritKernelModule(bool enable, bool init, bool commitSyscfg)
+{
+    bool ret = false;
+
+ // If the enable value is different or this is during setup - make it happen.
+    if (init || Mesh_GetEnabled(meshSyncMsgArr[MESH_DSCP_INHERIT_ENABLE].sysStr) != enable)
+    {
+        MeshInfo("%s: dscp inherit kernel module Commit:%d, Enable:%d\n",
+            __FUNCTION__, commitSyscfg, enable);
+        if(commitSyscfg) {
+            ret = meshSetSyscfgBool(enable,MESH_DSCP_INHERIT_ENABLE);
+        }
+
+        if (ret == true || commitSyscfg == false)
+            g_pMeshAgent->dscpInheritRfcEnable = enable;
+
+         Mesh_handleDscpInheritKernelModule(enable);
+    }
+    return TRUE;
+}
+
+/**
+ * @brief Mesh Agent handle dscp inherit kernel module
+ *
+ * This function will insert and remove dscp kernel module based
+ * on the rfc.
+ */
+bool Mesh_handleDscpInheritKernelModule(bool enable)
+{
+    int rc = -1;
+
+    if (enable)
+    {
+        if (g_pMeshAgent->IsdscpConfigEnabled && g_pMeshAgent->IsPodConnect)
+        {
+            rc= v_secure_system("systemctl start greinheritance.service");
+            if (!WIFEXITED(rc) || WEXITSTATUS(rc) != 0)
+                MeshError("systemctl start greinheritance.service rc = %d\n",WEXITSTATUS(rc));
+            MeshInfo("%s:xmeshgre.ko is inserted sucessfully\n",__FUNCTION__);
+        }
+    }
+    else
+    {
+        if (g_pMeshAgent->IsdscpConfigEnabled && g_pMeshAgent->IsPodConnect)
+        {
+            rc= v_secure_system("systemctl stop greinheritance.service");
+            if (!WIFEXITED(rc) || WEXITSTATUS(rc) != 0)
+                MeshError("rmmod xmeshgre.ko failed :  rc = %d\n", WEXITSTATUS(rc));
+        }
     }
     return TRUE;
 }
@@ -5224,6 +5303,38 @@ static void Mesh_SetDefaults(ANSC_HANDLE hThisObject)
     }
 
     out_val[0]='\0';
+    if(Mesh_SysCfgGetStr(meshSyncMsgArr[MESH_DSCP_INHERIT_ENABLE].sysStr, out_val, sizeof(out_val)) != 0)
+    {
+        MeshInfo("Syscfg error, Setting %s  to default false\n",meshSyncMsgArr[MESH_DSCP_INHERIT_ENABLE].sysStr);
+        Mesh_SetMeshDscpInheritKernelModule(false,true,true);
+    }
+    else
+    {
+        rc = strcmp_s("true",strlen("true"),out_val,&ind);
+        ERR_CHK(rc);
+        if((ind == 0) && (rc == EOK))
+        {
+           MeshInfo("Setting %s from persistent storage value true\n",meshSyncMsgArr[MESH_DSCP_INHERIT_ENABLE].sysStr);
+           Mesh_SetMeshDscpInheritKernelModule(true,true,false);
+        }
+        else
+        {
+           rc = strcmp_s("false",strlen("false"),out_val,&ind);
+           ERR_CHK(rc);
+           if((ind == 0) && (rc == EOK))
+           {
+              MeshInfo("Setting %s from persistent storage value false\n",meshSyncMsgArr[MESH_DSCP_INHERIT_ENABLE].sysStr);
+              Mesh_SetMeshDscpInheritKernelModule(false,true,false);
+           }
+           else
+           {
+              MeshInfo("Error, Setting %s  to default false\n",meshSyncMsgArr[MESH_DSCP_INHERIT_ENABLE].sysStr);
+              Mesh_SetMeshDscpInheritKernelModule(false,true,true);
+           }
+        }
+    }
+
+    out_val[0]='\0';
     if(Mesh_SysCfgGetStr(meshSyncMsgArr[MESH_REDUCED_RETRY].sysStr, out_val, sizeof(out_val)) != 0)
     {
         MeshInfo("Syscfg error, Setting optimized mesh retry to default\n");
@@ -5756,6 +5867,7 @@ static void *Mesh_sysevent_handler(void *data)
     async_id_t mesh_wfo_enabled_asyncid;
 #endif
     async_id_t wifi_dynamic_profile_asyncid;
+    async_id_t mesh_firewall_restart_asyncid;
 
     sysevent_set_options(sysevent_fd,     sysevent_token, meshSyncMsgArr[MESH_WIFI_RESET].sysStr,                     TUPLE_FLAG_EVENT);
     sysevent_setnotification(sysevent_fd, sysevent_token, meshSyncMsgArr[MESH_WIFI_RESET].sysStr,                     &wifi_init_asyncid);
@@ -5812,7 +5924,8 @@ static void *Mesh_sysevent_handler(void *data)
 #endif
     sysevent_set_options(sysevent_fd,     sysevent_token, meshSyncMsgArr[MESH_WIFI_DYNAMIC_PROFILE].sysStr,           TUPLE_FLAG_EVENT);
     sysevent_setnotification(sysevent_fd, sysevent_token, meshSyncMsgArr[MESH_WIFI_DYNAMIC_PROFILE].sysStr,           &wifi_dynamic_profile_asyncid);
-
+    sysevent_set_options(sysevent_fd,     sysevent_token, meshSyncMsgArr[MESH_FIREWALL_START].sysStr,                     TUPLE_FLAG_EVENT);
+    sysevent_setnotification(sysevent_fd, sysevent_token, meshSyncMsgArr[MESH_FIREWALL_START].sysStr,                     &mesh_firewall_restart_asyncid);
     for (;;)
     {
         unsigned char name[64], val[256];
@@ -7289,6 +7402,90 @@ static void *Mesh_sysevent_handler(void *data)
                     mMsg.msgType = MESH_WIFI_DYNAMIC_PROFILE;
                     mMsg.data.wifiDynamicProfile.profile_id = strtol(val,NULL,10);
                     msgQSend(&mMsg);
+                }
+            }
+            else if (ret_val == MESH_FIREWALL_START)
+            {
+                if ( val[0] != '\0')
+                {
+                    int count = 0, index = 0, dscp_marking;
+                    bool mac_changed = false;
+                    char dscp_cmd[MAX_BUF_SIZE] = {0};
+                    char dscp_value[MAX_BUF_SIZE] = {0};
+                    int rc = -1;
+
+                    if (strncmp(val,"started", 7) == 0)
+                    {
+                        syscfg_get(NULL, "DCPC_PrioClients_Count", dscp_value, sizeof(dscp_value));
+                        count = atoi(dscp_value);
+
+                        if ( count != mac_index  && mac_index )
+                            mac_changed = true;
+
+                        mac_index =  count;
+                        while (count--)
+                        {
+                            if (index < MAX_MACS)
+                            {
+                                snprintf(dscp_cmd, sizeof(dscp_cmd), "DCPC_PrioClients_Mac_%d", count + 1);
+                                if (syscfg_get(NULL, dscp_cmd, dscp_value, sizeof(dscp_value)) == 0 && strlen(dscp_value) != 0)
+                                {
+                                    if(g_pMeshAgent->IsdscpConfigEnabled)
+                                    {
+                                        if(strncmp(dscp_mac_list.mac_addresses[index],dscp_value,MAC_SIZE))
+                                            mac_changed = true;
+                                    }
+                                    strncpy(dscp_mac_list.mac_addresses[index], dscp_value, sizeof(dscp_mac_list.mac_addresses[index]) - 1);
+                                    dscp_mac_list.mac_addresses[index][sizeof(dscp_mac_list.mac_addresses[index]) - 1] = '\0';
+
+                                    snprintf(dscp_cmd, sizeof(dscp_cmd), "DCPC_PrioClients_DSCP_%d", count + 1);
+                                    if (syscfg_get(NULL, dscp_cmd, dscp_value, sizeof(dscp_value)) == 0 && strlen(dscp_value) != 0)
+                                    {
+                                        dscp_marking = atoi(dscp_value);
+                                        if(g_pMeshAgent->IsdscpConfigEnabled)
+                                        {
+                                            if(dscp_mac_list.dscp_value[index] != dscp_marking)
+                                                mac_changed = true;
+                                        }
+                                        dscp_mac_list.dscp_value[index] = dscp_marking;
+                                        index++;
+                                    }
+                                }
+                            }
+                        }
+                        if (( mac_index != 0) && (mac_changed || !g_pMeshAgent->IsdscpConfigEnabled))
+                        {
+                            if(g_pMeshAgent->IsdscpConfigEnabled && g_pMeshAgent->dscpInheritRfcEnable && g_pMeshAgent->IsPodConnect)
+                            {
+                                MeshInfo("xmeshgre.ko module is running so deleting..\n");
+                                rc= v_secure_system("systemctl stop greinheritance.service");
+                                if (!WIFEXITED(rc) || WEXITSTATUS(rc) != 0)
+                                    MeshError("systemctl stop greinheritance.service failed :  rc = %d\n", WEXITSTATUS(rc));
+                            }
+                            if (g_pMeshAgent->dscpInheritRfcEnable && g_pMeshAgent->IsPodConnect)
+                            {
+                                rc= v_secure_system("systemctl start greinheritance.service");
+                                if (!WIFEXITED(rc) || WEXITSTATUS(rc) != 0)
+                                    MeshError("Failed systemctl start greinheritance.service  rc = %d\n",WEXITSTATUS(rc));
+                                MeshInfo("Insert kernel module xmeshgre.ko \n");
+                            }
+                            g_pMeshAgent->IsdscpConfigEnabled = true;
+                        }
+                        else
+                        {
+                            if ( mac_index == 0 && g_pMeshAgent->IsdscpConfigEnabled && g_pMeshAgent->IsPodConnect)
+                            {
+                                g_pMeshAgent->IsdscpConfigEnabled = false;
+                                if (g_pMeshAgent->dscpInheritRfcEnable)
+                                {
+                                    MeshInfo("xmeshgre.ko is running so deleting when dscp is cleared\n");
+                                    rc= v_secure_system("systemctl stop greinheritance.service");
+                                    if (!WIFEXITED(rc) || WEXITSTATUS(rc) != 0)
+                                        MeshError("systemctl stop greinheritance.service failed :  rc = %d\n", WEXITSTATUS(rc));
+                                }
+                            }
+                        }
+                    }
                 }
             }
             else

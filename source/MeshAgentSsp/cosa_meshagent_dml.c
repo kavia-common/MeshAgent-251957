@@ -624,6 +624,62 @@ MeshRetryReduction_GetParamBoolValue
     return FALSE;
 }
 
+/**********************************************************************
+
+    caller:     owner of this object
+
+    prototype:
+
+        BOOL
+        MeshPrioritization_GetParamBoolValue
+            (
+                ANSC_HANDLE                 hInsContext,
+                char*                       ParamName,
+                BOOL*                       pBool
+            );
+
+    description:
+
+        This function is called to retrieve Boolean parameter value for RFC MeshPrioritization;
+
+    argument:   ANSC_HANDLE                 hInsContext,
+                The instance handle;
+
+                char*                       ParamName,
+                The parameter name;
+
+                BOOL*                       pBool
+                The buffer of returned boolean value;
+
+    return:     TRUE if succeeded.
+
+**********************************************************************/
+BOOL
+MeshPrioritization_GetParamBoolValue
+    (
+        ANSC_HANDLE                 hInsContext,
+        char*                       ParamName,
+        BOOL*                       pBool
+    )
+{
+    UNREFERENCED_PARAMETER(hInsContext);
+    errno_t rc = -1;
+    int ind = -1;
+    /* check the parameter name and return the corresponding value */
+
+    rc = strcmp_s("Enable",strlen("Enable"),ParamName,&ind);
+    ERR_CHK(rc);
+    if( (ind == 0) && (rc == EOK))
+    {
+        MeshInfo("Get dscp flag inherit kernel module is enabled \n");
+        *pBool =  g_pMeshAgent->dscpInheritRfcEnable;
+        return TRUE;
+    }
+    else
+     MeshWarning("Unsupported parameter '%s'\n", ParamName);
+    return FALSE;
+}
+
 /**********************************************************************  
 
     caller:     owner of this object 
@@ -1285,6 +1341,61 @@ MeshRetryReduction_SetParamBoolValue
     prototype:
 
         BOOL
+        MeshPrioritization_SetParamBoolValue
+            (
+                ANSC_HANDLE                 hInsContext,
+                char*                       ParamName,
+                BOOL                        bValue
+            );
+
+    description:
+
+        This function is called to set BOOL parameter value for MeshPrioritization
+
+    argument:   ANSC_HANDLE                 hInsContext,
+                The instance handle;
+
+                char*                       ParamName,
+                The parameter name;
+
+                BOOL                        bValue
+                The updated BOOL value;
+
+    return:     TRUE if succeeded.
+
+**********************************************************************/
+BOOL
+MeshPrioritization_SetParamBoolValue
+    (
+        ANSC_HANDLE                 hInsContext,
+        char*                       ParamName,
+        BOOL                        bValue
+    )
+{
+    UNREFERENCED_PARAMETER(hInsContext);
+    errno_t rc = -1;
+    int ind = -1;
+
+    rc = strcmp_s("Enable",strlen("Enable"), ParamName,&ind);
+    ERR_CHK(rc);
+    if( (ind == 0) && (rc == EOK))
+    {
+        MeshInfo("MeshPrioritization flag set\n");
+        Mesh_SetMeshDscpInheritKernelModule(bValue,false,true);
+        return TRUE;
+    }
+    else
+     MeshWarning("Unsupported parameter '%s'\n", ParamName);
+    return FALSE;
+}
+
+/**********************************************************************
+
+    caller:     owner of this object
+
+    prototype:
+
+        BOOL
         MeshAgent_SetParamUlongValue
             (
                 ANSC_HANDLE                 hInsContext,
@@ -1391,7 +1502,7 @@ MeshAgent_SetParamStringValue
 
     if (strcmp(ParamName, "URL") == 0)
     {
-        Mesh_SetUrl(pString, false);//Arif Added
+        Mesh_SetUrl(pString, false);
         return TRUE;
     }
 

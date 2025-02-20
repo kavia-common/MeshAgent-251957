@@ -102,6 +102,22 @@
                                     </parameters>
                                 </object>
                                 <object>
+                                    <name>MeshPrioritization</name>
+                                    <objectType>object</objectType>
+                                    <functions>
+                                        <func_GetParamBoolValue>MeshPrioritization_GetParamBoolValue</func_GetParamBoolValue>
+                                        <func_SetParamBoolValue>MeshPrioritization_SetParamBoolValue</func_SetParamBoolValue>
+                                    </functions>
+                                    <parameters>
+                                        <parameter>
+                                            <name>Enable</name>
+                                            <type>boolean</type>
+                                            <syntax>bool</syntax>
+                                            <writable>true</writable>
+                                        </parameter>
+                                    </parameters>
+                                </object>
+                                <object>
                                     <name>MeshWifiOptimization</name>
                                     <objectType>object</objectType>
                                     <functions>
