@@ -1072,6 +1072,8 @@ int process_config_radio_params(radio_keepout_channels *radio,msgpack_object_map
         {
             if (MSGPACK_OBJECT_ARRAY == p->val.type)
             {
+                uint32_t i;
+
                 if (0 == match(p,"160"))
                 {
                     radio->n_ko_channel_160 = p->val.via.array.size;
@@ -1080,7 +1082,7 @@ int process_config_radio_params(radio_keepout_channels *radio,msgpack_object_map
                         MeshInfo("memory allocation failed for radio interface");
                         return -1;
                     }
-                    for (uint32_t i = 0; i < p->val.via.array.size; i++) {
+                    for (i = 0; i < p->val.via.array.size; i++) {
                         if (radio_channel_validator(p->val.via.array.ptr[i].via.u64,radio_type))
                             radio->ko_channel_160[i] = p->val.via.array.ptr[i].via.u64;  
                     }
@@ -1093,7 +1095,7 @@ int process_config_radio_params(radio_keepout_channels *radio,msgpack_object_map
                         MeshInfo("memory allocation failed for radio interface");
                         return -1;
                     }
-                    for (uint32_t i = 0; i < p->val.via.array.size; i++) {
+                    for (i = 0; i < p->val.via.array.size; i++) {
                         if (radio_channel_validator(p->val.via.array.ptr[i].via.u64,radio_type))
                             radio->ko_channel_320[i] = p->val.via.array.ptr[i].via.u64;
                     }

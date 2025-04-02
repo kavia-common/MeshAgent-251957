@@ -45,6 +45,8 @@ extern COSA_DATAMODEL_MESHAGENT* g_pMeshAgent;
 
 void channel_keepout_radio_config_init(cJSON * json_radio,radio_keepout_channels *radio) {
     int size;
+    int i;
+
     if (radio == NULL) {
         MeshError("Invalid Data\n");
         return;
@@ -56,7 +58,7 @@ void channel_keepout_radio_config_init(cJSON * json_radio,radio_keepout_channels
             radio->n_ko_channel_160 = size;
             radio->ko_channel_160 = (int *)calloc(size,sizeof(int));
             if (radio->ko_channel_160) {
-                for (int i = 0; i < size; i++) {
+                for (i = 0; i < size; i++) {
                     cJSON *channel = cJSON_GetArrayItem(channels_160, i);
                     if (channel != NULL) {
                         radio->ko_channel_160[i] = channel->valueint;
@@ -72,7 +74,7 @@ void channel_keepout_radio_config_init(cJSON * json_radio,radio_keepout_channels
             radio->n_ko_channel_320 = size;
             radio->ko_channel_320 = (int *)calloc(size,sizeof(int));
             if (radio->ko_channel_320) {
-                for (int i = 0; i < cJSON_GetArraySize(channels_320); i++) {
+                for (i = 0; i < cJSON_GetArraySize(channels_320); i++) {
                     cJSON *channel = cJSON_GetArrayItem(channels_320, i);
                     if (channel != NULL) {
                         radio->ko_channel_320[i] = channel->valueint;
