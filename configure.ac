@@ -54,6 +54,20 @@ AC_ARG_ENABLE([wanfailover],
 
 AM_CONDITIONAL([FEATURE_WAN_FAIL_OVER], [test $FEATURE_WAN_FAIL_OVER = yes])
 
+FEATURE_DBUS_SUPPORT=no
+AC_ARG_ENABLE([dbus],
+        AS_HELP_STRING([--enable-dbus],[enable dbus]),
+        [
+          case "${enableval}" in
+           yes) FEATURE_DBUS_SUPPORT=yes ;;
+           no) AC_MSG_ERROR([dbus is disabled]) ;;
+          *) AC_MSG_ERROR([bad value ${enableval} for --enable-dbus ]) ;;
+           esac
+           ],
+         [echo "dbus is disabled."])
+
+AM_CONDITIONAL([FEATURE_DBUS_SUPPORT], [test $FEATURE_DBUS_SUPPORT = yes])
+
 FEATURE_ONEWIFI=no
 AC_ARG_ENABLE([onewifi],
         AS_HELP_STRING([--enable-onewifi],[enable onewifi]),
