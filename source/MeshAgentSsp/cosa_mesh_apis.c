@@ -3310,10 +3310,10 @@ rbusError_t rbusGetStringHandler(rbusHandle_t handle, rbusProperty_t property, r
             if (payload) {
                 rbusValue_SetString(value,payload);
             }
-            else {
-                payload = strdup("{}");
-                rbusValue_SetString(value,payload);
-            } 
+	}
+        else {
+            payload = strdup("{}");
+            rbusValue_SetString(value,payload);
         }
     }
     else

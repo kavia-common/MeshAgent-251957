@@ -149,12 +149,14 @@ char *channel_plan_event_data_get(channel_keep_out_doc_t *keepout_channel_data)
     char *json_string = NULL;
     cJSON *root = NULL, *array = NULL, *radios = NULL, *radio6G = NULL;
     cJSON *radio_6G_160_array = NULL, *radio_6G_320_array = NULL, *int_item = NULL;
-    if (keepout_channel_data == NULL || keepout_channel_data->keepout_channel_list == NULL) {
-        MeshInfo ("Received NULL data.\n");
-        return NULL;
-    }
+
     root = cJSON_CreateObject();
     CHECK_JSON_OBJECT_CREATED(root);
+    if (keepout_channel_data == NULL || keepout_channel_data->keepout_channel_list == NULL) {
+        MeshInfo ("Received NULL data.\n");
+	json_string = cJSON_PrintUnformatted(root);
+        goto exit;
+    }
     
     if (keepout_channel_data->keepout_channel_list->priority) {
         cJSON_AddNumberToObject(root,"priority",keepout_channel_data->keepout_channel_list->priority);

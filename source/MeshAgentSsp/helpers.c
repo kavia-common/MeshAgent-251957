@@ -1231,10 +1231,12 @@ int process_channelplandoc(void *data,int num, ... )
         if (MSGPACK_OBJECT_STR == p->key.type) {
             if (MSGPACK_OBJECT_MAP == p->val.type) {
                 if (0 == match(p, "channelKeepOut")) {
-                    keepout_channel_data->keepout_channel_list = (channel_keep_out *)calloc(1,sizeof(channel_keep_out));
-                    if (0 != process_channel_plan_params(keepout_channel_data->keepout_channel_list,&p->val.via.map)) {
-                        MeshInfo("processing channel_keepout is failed");
-                        return -1;
+                    if (p->val.via.map.size > 0) {
+                        keepout_channel_data->keepout_channel_list = (channel_keep_out *)calloc(1,sizeof(channel_keep_out));
+                        if (0 != process_channel_plan_params(keepout_channel_data->keepout_channel_list,&p->val.via.map)) {
+                            MeshInfo("processing channel_keepout is failed");
+                            return -1;
+                        }
                     }
                 }
             }
