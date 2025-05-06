@@ -55,7 +55,8 @@ _COSA_DATAMODEL_MESHAGENT
     BOOL                        dscpInheritRfcEnable;
     BOOL                        IsdscpConfigEnabled;
     BOOL                        IsPodConnect;
-    channel_keep_out_doc_t      *keepout_channel_data;
+    BOOL                        HDRecommendation_Enable;
+    channel_plan_doc_t          *channel_plan_data;
     BOOL                        recorderEnable;
     BOOL                        hcm_recording_upload_enable;
 }

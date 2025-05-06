@@ -169,7 +169,7 @@ void* helper_convert( const void *buf, size_t len,
                 {
                     if((strcmp(wrapper,"DeviceToSteeringProfile")== 0) ||
                        (strcmp(wrapper,"mwoconfigs") == 0) ||  (strcmp(wrapper,"interference") == 0) ||
-                       (strcmp(wrapper,"channelplan")))
+                       (strcmp(wrapper,"channelplan") == 0))
                         inner =  &msg.data.via.map.ptr->val;
                     else
                         inner = __finder( wrapper, expect_type, &msg.data.via.map );
@@ -428,12 +428,30 @@ void save_ai_profile_tofile(ai_doc_t *ai)
     cJSON_Delete(root);
 }
 
-void save_channel_plan_tofile(char * payload) {
+void save_channel_keepout_tofile(char * payload) {
     if (!payload) {
         MeshError("%s payload is NULL\n",__FUNCTION__);
         return;
     }
     FILE *file = fopen(CHANNEL_KEEPOUT_FILE, "w");
+
+    if (file == NULL) {
+        MeshInfo("Error opening file!\n");
+        return ;
+    }
+ 
+    if (fprintf(file, "%s", payload) < 0) {
+        MeshError("%s failed to write to a file.\n",__FUNCTION__);
+    }
+    fclose(file);
+}
+
+void save_hdrecc_tofile(char * payload) {
+    if (!payload) {
+        MeshError("%s payload is NULL\n",__FUNCTION__);
+        return;
+    }
+    FILE *file = fopen(HD_RECC_FILE, "w");
 
     if (file == NULL) {
         MeshInfo("Error opening file!\n");
@@ -755,7 +773,7 @@ void* blob_data_convert( const void *buf, size_t len, eBlobType blob_type )
             destroy = destroy_wfmdoc;
         break;
         case CHANNEL_PLAN_DATA:
-            blob_size = sizeof(channel_keep_out_doc_t); 
+            blob_size = sizeof(channel_plan_doc_t);
             process   = process_channelplandoc;
             destroy   = destroy_channelplandoc;
         break;
@@ -1001,41 +1019,53 @@ int process_wfmdoc(void *data,int num, ... )
 
 void destroy_channelplandoc(void *data)
 {
-    channel_keep_out_doc_t *keepout_channel_data = (channel_keep_out_doc_t *)data;
-    if (keepout_channel_data != NULL) {
-        if (keepout_channel_data->subdoc_name) {
-            free(keepout_channel_data->subdoc_name);
-            keepout_channel_data->subdoc_name = NULL;
+    channel_plan_doc_t *channel_plan_data = (channel_plan_doc_t *)data;
+    if (channel_plan_data != NULL) {
+        if (channel_plan_data->subdoc_name) {
+            free(channel_plan_data->subdoc_name);
+            channel_plan_data->subdoc_name = NULL;
         }
-        if (keepout_channel_data->keepout_channel_list != NULL) {
-            if (keepout_channel_data->keepout_channel_list->plan_id != NULL) {
-                free(keepout_channel_data->keepout_channel_list->plan_id);
-		keepout_channel_data->keepout_channel_list->plan_id = NULL;
+        if (channel_plan_data->keepout_channel_list != NULL) {
+            if (channel_plan_data->keepout_channel_list->plan_id != NULL) {
+                free(channel_plan_data->keepout_channel_list->plan_id);
+                channel_plan_data->keepout_channel_list->plan_id = NULL;
             }
-            if (keepout_channel_data->keepout_channel_list->config.radio6G.ko_channel_160 != NULL)
-                free(keepout_channel_data->keepout_channel_list->config.radio6G.ko_channel_160);
-            if (keepout_channel_data->keepout_channel_list->config.radio6G.ko_channel_320 != NULL)
-                free(keepout_channel_data->keepout_channel_list->config.radio6G.ko_channel_320);
-            if (keepout_channel_data->keepout_channel_list->config.radio6G.ko_channel_80 != NULL)
-                free(keepout_channel_data->keepout_channel_list->config.radio6G.ko_channel_80);
-            if (keepout_channel_data->keepout_channel_list->config.radio5G.ko_channel_160 != NULL)
-                free(keepout_channel_data->keepout_channel_list->config.radio5G.ko_channel_160);
-            if (keepout_channel_data->keepout_channel_list->config.radio5G.ko_channel_320 != NULL)
-                free(keepout_channel_data->keepout_channel_list->config.radio5G.ko_channel_320);
-            if (keepout_channel_data->keepout_channel_list->config.radio5G.ko_channel_80 != NULL)
-                free(keepout_channel_data->keepout_channel_list->config.radio5G.ko_channel_80);
-            if (keepout_channel_data->keepout_channel_list->config.radio2G.ko_channel_160 != NULL)
-                free(keepout_channel_data->keepout_channel_list->config.radio2G.ko_channel_160);
-            if (keepout_channel_data->keepout_channel_list->config.radio2G.ko_channel_320 != NULL)
-                free(keepout_channel_data->keepout_channel_list->config.radio2G.ko_channel_320);
-            if (keepout_channel_data->keepout_channel_list->config.radio2G.ko_channel_80 != NULL)
-                free(keepout_channel_data->keepout_channel_list->config.radio2G.ko_channel_80);
+            if (channel_plan_data->keepout_channel_list->config.radio6G.ko_channel_160 != NULL)
+                free(channel_plan_data->keepout_channel_list->config.radio6G.ko_channel_160);
+            if (channel_plan_data->keepout_channel_list->config.radio6G.ko_channel_320 != NULL)
+                free(channel_plan_data->keepout_channel_list->config.radio6G.ko_channel_320);
+            if (channel_plan_data->keepout_channel_list->config.radio6G.ko_channel_80 != NULL)
+                free(channel_plan_data->keepout_channel_list->config.radio6G.ko_channel_80);
+            if (channel_plan_data->keepout_channel_list->config.radio5G.ko_channel_160 != NULL)
+                free(channel_plan_data->keepout_channel_list->config.radio5G.ko_channel_160);
+            if (channel_plan_data->keepout_channel_list->config.radio5G.ko_channel_320 != NULL)
+                free(channel_plan_data->keepout_channel_list->config.radio5G.ko_channel_320);
+            if (channel_plan_data->keepout_channel_list->config.radio5G.ko_channel_80 != NULL)
+                free(channel_plan_data->keepout_channel_list->config.radio5G.ko_channel_80);
+            if (channel_plan_data->keepout_channel_list->config.radio2G.ko_channel_160 != NULL)
+                free(channel_plan_data->keepout_channel_list->config.radio2G.ko_channel_160);
+            if (channel_plan_data->keepout_channel_list->config.radio2G.ko_channel_320 != NULL)
+                free(channel_plan_data->keepout_channel_list->config.radio2G.ko_channel_320);
+            if (channel_plan_data->keepout_channel_list->config.radio2G.ko_channel_80 != NULL)
+                free(channel_plan_data->keepout_channel_list->config.radio2G.ko_channel_80);
 
-            free(keepout_channel_data->keepout_channel_list);
-            keepout_channel_data->keepout_channel_list = NULL;
+            free(channel_plan_data->keepout_channel_list);
+            channel_plan_data->keepout_channel_list = NULL;
         }
-        free(keepout_channel_data);
-        keepout_channel_data = NULL;
+        if (channel_plan_data->HD_recc != NULL) {
+            if (channel_plan_data->HD_recc->plan_id != NULL) {
+                free(channel_plan_data->HD_recc->plan_id);
+                channel_plan_data->HD_recc->plan_id = NULL;
+            }
+            if (channel_plan_data->HD_recc->radio_config != NULL) {
+                free(channel_plan_data->HD_recc->radio_config);
+                channel_plan_data->HD_recc->radio_config = NULL;
+            }
+            free(channel_plan_data->HD_recc);
+            channel_plan_data->HD_recc = NULL;
+        }
+        free(channel_plan_data);
+        channel_plan_data = NULL;
     }
 }
 
@@ -1203,11 +1233,142 @@ int process_channel_plan_params (channel_keep_out * channel_plan, msgpack_object
     return 0;
 }
 
+void fill_channel_bandwidth_and_num(uint8_t *bandwidth,uint16_t *channel,msgpack_object_map *mapobj) {
+    if (mapobj == NULL) {
+        return ;
+    }
+    msgpack_object_kv *p;
+    p = mapobj->ptr;
+    if (p == NULL) {
+        return ;
+    }
+    if (MSGPACK_OBJECT_STR == p->key.type)
+    {
+        if (MSGPACK_OBJECT_POSITIVE_INTEGER == p->val.type)
+        {
+            *channel = p->val.via.u64;
+            if (0 == match(p,"320")) {
+                *bandwidth = HT_320;
+            } else if (0 == match(p,"160")) {
+                *bandwidth = HT_160;
+            } else if(0 == match(p,"80")) {
+                *bandwidth = HT_80;
+            } else if(0 == match(p,"20")) {
+                *bandwidth = HT_20;
+            } else {
+                *bandwidth = HT_UNSUPPORTED;
+                MeshError("%s %d Unsupported bandwidth\n", __FUNCTION__, __LINE__);
+                return ;
+            } 
+        }
+    }
+}
+
+int process_hd_recc_config (radio_channel_config * radio_config,msgpack_object_map *mapobj) {
+    if (mapobj == NULL) {
+        return -1;
+    }
+    int left = mapobj->size;
+    msgpack_object_kv *p;
+    p = mapobj->ptr;
+    if (p == NULL) {
+        return -1;
+    }
+    while(0 < left--)
+    {
+        if (MSGPACK_OBJECT_STR == p->key.type )
+        {
+            if (MSGPACK_OBJECT_MAP == p->val.type)
+            {
+                if (0 == match(p,"radio6G")) {
+                    fill_channel_bandwidth_and_num(&radio_config->radio6G_bandwidth,&radio_config->radio6G_channel,&p->val.via.map);
+                }
+                if (0 == match(p,"radio5G")) {
+                    fill_channel_bandwidth_and_num(&radio_config->radio5G_bandwidth,&radio_config->radio5G_channel,&p->val.via.map);
+                }
+                if (0 == match(p,"radio2G")) {
+                    fill_channel_bandwidth_and_num(&radio_config->radio2G_bandwidth,&radio_config->radio2G_channel,&p->val.via.map);
+                }
+            }
+        }
+    p++;
+    }
+    return 0;
+}
+
+int process_hd_recommendation(HD_recc *HD_recc,msgpack_object_map *mapobj) {
+    if (HD_recc == NULL || mapobj == NULL) {
+        return -1;
+    }
+    int left = mapobj->size;
+    msgpack_object_kv *p;
+    char *val;
+    p = mapobj->ptr;
+    if (p == NULL) {
+        return -1;
+    }
+    while(0 < left--)
+    {
+        if( MSGPACK_OBJECT_STR == p->key.type )
+        {
+            if (MSGPACK_OBJECT_POSITIVE_INTEGER == p->val.type)
+            {
+                if (0 == match(p, "priority"))
+                {
+                    HD_recc->priority = p->val.via.u64;
+                } else if(0 == match(p, "expiry")){
+                    HD_recc->expiry = p->val.via.u64;
+                }
+            }
+            if (MSGPACK_OBJECT_STR == p->val.type)
+            {
+                if (0 == match(p, "planId"))
+                {
+                    val = strndup( p->val.via.str.ptr, p->val.via.str.size );
+                    if (val)
+                    {
+                        HD_recc->plan_id = (char *)calloc((p->val.via.str.size),sizeof(char));
+                        if (!HD_recc->plan_id)
+                        {
+                            MeshInfo("%s: Memory allocation failed for plan_id\n",__func__);
+                            free(val);
+                            return -1;
+                        }
+                        int rc = strcpy_s(HD_recc->plan_id,(p->val.via.str.size+1),val);
+                        if (rc != EOK)
+                        {
+                            ERR_CHK(rc);
+                            MeshError("%s : Error in string copying\n",__func__);
+                        }
+                        free(val);
+                    }
+                }
+            }
+            if (MSGPACK_OBJECT_MAP == p->val.type)
+            {
+                if (0 == match(p,"config"))
+                {
+                    HD_recc->radio_config = (radio_channel_config *)calloc(1,sizeof(radio_channel_config));
+                    if (HD_recc->radio_config == NULL) {
+                        MeshError("%s: Memory allocation failed for radio_channel_config\n",__func__);
+                        return -1;
+                    }
+                    if (process_hd_recc_config(HD_recc->radio_config,&p->val.via.map) != 0) {
+                        MeshError("%s : Failed to process hd_recc config!\n",__func__);
+                    }
+                }
+            }
+        }
+    p++;
+    }
+    return 0;
+}
+
 int process_channelplandoc(void *data,int num, ... )
 {
     va_list valist;
     msgpack_object_kv *p;
-    channel_keep_out_doc_t *keepout_channel_data = (channel_keep_out_doc_t *)data;
+    channel_plan_doc_t *channel_plan_data = (channel_plan_doc_t *)data;
 
     va_start(valist, num);
 
@@ -1215,13 +1376,13 @@ int process_channelplandoc(void *data,int num, ... )
     msgpack_object_map *mapobj = &obj->via.map;
 
     msgpack_object *obj1 = va_arg(valist, msgpack_object *);
-    keepout_channel_data->subdoc_name = strndup( obj1->via.str.ptr, obj1->via.str.size );
+    channel_plan_data->subdoc_name = strndup( obj1->via.str.ptr, obj1->via.str.size );
 
     msgpack_object *obj2 = va_arg(valist, msgpack_object *);
-    keepout_channel_data->version = (uint32_t) obj2->via.u64;
+    channel_plan_data->version = (uint32_t) obj2->via.u64;
 
     msgpack_object *obj3 = va_arg(valist, msgpack_object *);
-    keepout_channel_data->transaction_id = (uint16_t) obj3->via.u64;
+    channel_plan_data->transaction_id = (uint16_t) obj3->via.u64;
 
     va_end(valist);
 
@@ -1235,10 +1396,18 @@ int process_channelplandoc(void *data,int num, ... )
             if (MSGPACK_OBJECT_MAP == p->val.type) {
                 if (0 == match(p, "channelKeepOut")) {
                     if (p->val.via.map.size > 0) {
-                        keepout_channel_data->keepout_channel_list = (channel_keep_out *)calloc(1,sizeof(channel_keep_out));
-                        if (0 != process_channel_plan_params(keepout_channel_data->keepout_channel_list,&p->val.via.map)) {
+                        channel_plan_data->keepout_channel_list = (channel_keep_out *)calloc(1,sizeof(channel_keep_out));
+                        if (0 != process_channel_plan_params(channel_plan_data->keepout_channel_list,&p->val.via.map)) {
                             MeshInfo("processing channel_keepout is failed");
                             return -1;
+                        }
+                    }
+                }
+                if (0 == match(p,"HDRecc")) {
+                    if (p->val.via.map.size > 0) {
+                        channel_plan_data->HD_recc = (HD_recc *)calloc(1,sizeof(HD_recc));
+                        if (process_hd_recommendation(channel_plan_data->HD_recc,&p->val.via.map) != 0) {
+                            MeshError("%s : Failed to process the HD recommendation\n",__func__);
                         }
                     }
                 }

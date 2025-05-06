@@ -102,6 +102,7 @@ bool Mesh_SetXleAdaptiveFh(bool enable);
 bool Mesh_SetSecureBackhaul(bool enable);
 bool Recorder_UploadEnable(bool enable, bool init, bool commitSyscfg);
 bool Mesh_SetXleModeCloudCtrlEnable(bool enable, bool init, bool commitSyscfg);
+bool Mesh_SetHDRecommendationEnable(bool enable, bool init, bool commitSyscfg);
 void Mesh_SetCacheStatus(bool enable, bool init, bool commitSyscfg);
 void Mesh_SetSecuritySchemaLegacy(bool enable, bool init, bool commitSyscfg);
 bool Mesh_SetMeshRetryOptimized(bool enable, bool init, bool commitSyscfg);

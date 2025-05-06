@@ -254,26 +254,50 @@ void ai_blob_dump(ai_doc_t *ai)
     MeshInfo("The subdoc_name is %s\n", ai->subdoc_name);
 }
 
+void free_hd_recc_global() {
+    if (g_pMeshAgent->channel_plan_data != NULL) {
+        if (g_pMeshAgent->channel_plan_data->HD_recc != NULL) {
+            if (g_pMeshAgent->channel_plan_data->HD_recc->plan_id != NULL) {
+                free(g_pMeshAgent->channel_plan_data->HD_recc->plan_id);
+                g_pMeshAgent->channel_plan_data->HD_recc->plan_id = NULL;
+            }
+            if (g_pMeshAgent->channel_plan_data->HD_recc->radio_config != NULL) {
+                free(g_pMeshAgent->channel_plan_data->HD_recc->radio_config);
+                g_pMeshAgent->channel_plan_data->HD_recc->radio_config = NULL;
+            }
+            free(g_pMeshAgent->channel_plan_data->HD_recc);
+            g_pMeshAgent->channel_plan_data->HD_recc = NULL;
+        }
+    }
+}
+
 void free_channel_keepout_global() {
-    if (g_pMeshAgent->keepout_channel_data != NULL) {
-        if (g_pMeshAgent->keepout_channel_data->subdoc_name != NULL) {
-            free(g_pMeshAgent->keepout_channel_data->subdoc_name);
-            g_pMeshAgent->keepout_channel_data->subdoc_name = NULL;
+    if (g_pMeshAgent->channel_plan_data != NULL) {
+        if (g_pMeshAgent->channel_plan_data->keepout_channel_list) {
+            if (g_pMeshAgent->channel_plan_data->keepout_channel_list->plan_id)
+                free(g_pMeshAgent->channel_plan_data->keepout_channel_list->plan_id);
+            if (g_pMeshAgent->channel_plan_data->keepout_channel_list->config.radio6G.ko_channel_160)
+                free(g_pMeshAgent->channel_plan_data->keepout_channel_list->config.radio6G.ko_channel_160);
+            if (g_pMeshAgent->channel_plan_data->keepout_channel_list->config.radio6G.ko_channel_320)
+                free(g_pMeshAgent->channel_plan_data->keepout_channel_list->config.radio6G.ko_channel_320);
+            if (g_pMeshAgent->channel_plan_data->keepout_channel_list->config.radio6G.ko_channel_80)
+                free(g_pMeshAgent->channel_plan_data->keepout_channel_list->config.radio6G.ko_channel_80);
+            free(g_pMeshAgent->channel_plan_data->keepout_channel_list);
+	    g_pMeshAgent->channel_plan_data->keepout_channel_list = NULL;
         }
-        if (g_pMeshAgent->keepout_channel_data->keepout_channel_list) {
-            if (g_pMeshAgent->keepout_channel_data->keepout_channel_list->plan_id)
-                free(g_pMeshAgent->keepout_channel_data->keepout_channel_list->plan_id);
-            if (g_pMeshAgent->keepout_channel_data->keepout_channel_list->config.radio6G.ko_channel_160)
-                free(g_pMeshAgent->keepout_channel_data->keepout_channel_list->config.radio6G.ko_channel_160);
-            if (g_pMeshAgent->keepout_channel_data->keepout_channel_list->config.radio6G.ko_channel_320)
-                free(g_pMeshAgent->keepout_channel_data->keepout_channel_list->config.radio6G.ko_channel_320);
-            if (g_pMeshAgent->keepout_channel_data->keepout_channel_list->config.radio6G.ko_channel_80)
-                free(g_pMeshAgent->keepout_channel_data->keepout_channel_list->config.radio6G.ko_channel_80);
-            free(g_pMeshAgent->keepout_channel_data->keepout_channel_list);
-	    g_pMeshAgent->keepout_channel_data->keepout_channel_list = NULL;
+    }
+}
+
+void free_channel_plan_global() {
+    if (g_pMeshAgent->channel_plan_data != NULL) {
+        if (g_pMeshAgent->channel_plan_data->subdoc_name != NULL) {
+            free(g_pMeshAgent->channel_plan_data->subdoc_name);
+            g_pMeshAgent->channel_plan_data->subdoc_name = NULL;
         }
-        free(g_pMeshAgent->keepout_channel_data);
-	g_pMeshAgent->keepout_channel_data = NULL;
+        free_channel_keepout_global();
+        free_hd_recc_global();
+        free(g_pMeshAgent->channel_plan_data);
+        g_pMeshAgent->channel_plan_data = NULL;
     }
 }
 
@@ -288,7 +312,7 @@ void keepout_channel_radio_config_copy(radio_keepout_channels * l_radio, radio_k
         global_radio->ko_channel_160 = (int *)calloc(global_radio->n_ko_channel_160,sizeof(int));
         if (!global_radio->ko_channel_160) {
             MeshError("%s %d : Memory allocation failed.\n",__FUNCTION__,__LINE__);
-            free_channel_keepout_global();
+            free_channel_plan_global();
             return ;
         }
         memcpy(global_radio->ko_channel_160,l_radio->ko_channel_160,(global_radio->n_ko_channel_160 * sizeof(int)));
@@ -297,7 +321,7 @@ void keepout_channel_radio_config_copy(radio_keepout_channels * l_radio, radio_k
         global_radio->ko_channel_320 = (int *)calloc(global_radio->n_ko_channel_320,sizeof(int));
         if (!global_radio->ko_channel_320) {
             MeshError("%s %d : Memory allocation failed.\n",__FUNCTION__,__LINE__);
-            free_channel_keepout_global();
+            free_channel_plan_global();
             return ;
         }
         memcpy(global_radio->ko_channel_320,l_radio->ko_channel_320,(global_radio->n_ko_channel_320 * sizeof(int)));
@@ -306,71 +330,114 @@ void keepout_channel_radio_config_copy(radio_keepout_channels * l_radio, radio_k
         global_radio->ko_channel_80 = (int *)calloc(global_radio->n_ko_channel_80,sizeof(int));
         if (!global_radio->ko_channel_80) {
             MeshError("%s %d : Memory allocation failed.\n",__FUNCTION__,__LINE__);
-            free_channel_keepout_global();
+            free_channel_plan_global();
             return ;
         }
         memcpy(global_radio->ko_channel_80,l_radio->ko_channel_80,(global_radio->n_ko_channel_80 * sizeof(int)));
     }
 }
 
-void keepout_channel_copy_to_global(channel_keep_out_doc_t *channel_keep_out_doc) {
-    errno_t rc = -1;    
+void keepout_channel_copy_to_global(channel_plan_doc_t *channel_plan_doc) {
+    errno_t rc = -1;
     int size = 0;
-    if (channel_keep_out_doc == NULL) {
-        MeshError("channel_keep_out_doc_t is NULL\n");
-        return;
-    }
     channel_keep_out *channel_plan;
-    
-    /*If memory was allocated to g_pMeshAgent->keepout_channel_data during
-     * initialization, free that memory before reallocating it, to avoid heap corruption*/
-    free_channel_keepout_global();
-    g_pMeshAgent->keepout_channel_data = (channel_keep_out_doc_t *)calloc(1,sizeof(channel_keep_out_doc_t));
-    if (!g_pMeshAgent->keepout_channel_data) {
-        MeshError("%s %d : Memory allocation failed.\n",__FUNCTION__,__LINE__);
-        return;
-    }
-    g_pMeshAgent->keepout_channel_data->transaction_id = channel_keep_out_doc->transaction_id;
-    g_pMeshAgent->keepout_channel_data->version = channel_keep_out_doc->version;
-    g_pMeshAgent->keepout_channel_data->subdoc_name = (char *)calloc(strlen(channel_keep_out_doc->subdoc_name)+1,sizeof(char));
-    if (!g_pMeshAgent->keepout_channel_data->subdoc_name) {
-        MeshError("%s %d : Memory allocation failed.\n",__FUNCTION__,__LINE__);
-        free_channel_keepout_global();
-        return;
-    }
-    size = strlen(channel_keep_out_doc->subdoc_name);
-    rc = strcpy_s(g_pMeshAgent->keepout_channel_data->subdoc_name,size+1,channel_keep_out_doc->subdoc_name);
-    if (rc != EOK) 
-        MeshError("%s Error in copying.\n",__func__);
-
     channel_plan = (channel_keep_out *)calloc(1,sizeof(channel_keep_out));
     if (!channel_plan) {
         MeshError("%s %d : Memory allocation failed.\n",__FUNCTION__,__LINE__);
-        free_channel_keepout_global();
+        free_channel_plan_global();
         return;
     }
-    g_pMeshAgent->keepout_channel_data->keepout_channel_list = channel_plan;
-    if (channel_keep_out_doc->keepout_channel_list == NULL) {
-        MeshError("Received empty blob\n");
-        free_channel_keepout_global();
-        return;
-    }
-    channel_plan->priority =  channel_keep_out_doc->keepout_channel_list->priority;
-    if (channel_keep_out_doc->keepout_channel_list->plan_id != NULL) {
-        size = strlen(channel_keep_out_doc->keepout_channel_list->plan_id);
+    g_pMeshAgent->channel_plan_data->keepout_channel_list = channel_plan;
+    channel_plan->priority =  channel_plan_doc->keepout_channel_list->priority;
+    if (channel_plan_doc->keepout_channel_list->plan_id != NULL) {
+        size = strlen(channel_plan_doc->keepout_channel_list->plan_id);
         channel_plan->plan_id = (char *) calloc (size+1,sizeof(char)); 
         if (!channel_plan->plan_id) {
             MeshError("%s %d : Memory allocation failed.\n",__FUNCTION__,__LINE__);
-	    free_channel_keepout_global();
+            free_channel_plan_global();
             return;
         }
-        rc = strcpy_s(channel_plan->plan_id,size+1,channel_keep_out_doc->keepout_channel_list->plan_id);
+        rc = strcpy_s(channel_plan->plan_id,size+1,channel_plan_doc->keepout_channel_list->plan_id);
         if (rc != EOK)
             MeshError("%s Error in copying.\n",__func__);
     }
-    keepout_channel_radio_config_copy(&channel_keep_out_doc->keepout_channel_list->config.radio6G,&channel_plan->config.radio6G);
-    keepout_channel_radio_config_copy(&channel_keep_out_doc->keepout_channel_list->config.radio5G,&channel_plan->config.radio5G);
-    keepout_channel_radio_config_copy(&channel_keep_out_doc->keepout_channel_list->config.radio2G,&channel_plan->config.radio2G);
+    keepout_channel_radio_config_copy(&channel_plan_doc->keepout_channel_list->config.radio6G,&channel_plan->config.radio6G);
+    keepout_channel_radio_config_copy(&channel_plan_doc->keepout_channel_list->config.radio5G,&channel_plan->config.radio5G);
+    keepout_channel_radio_config_copy(&channel_plan_doc->keepout_channel_list->config.radio2G,&channel_plan->config.radio2G);
+}
+
+void hd_recommendation_copy_to_global(HD_recc *hd_recommendation_data) {
+    errno_t rc = -1;
+    int size = 0;
+    g_pMeshAgent->channel_plan_data->HD_recc = (HD_recc *)calloc(1,sizeof(HD_recc));
+    if (!g_pMeshAgent->channel_plan_data->HD_recc) {
+        MeshError("%s %d : Memory allocation failed.\n",__FUNCTION__,__LINE__);
+        return;
+    }
+    g_pMeshAgent->channel_plan_data->HD_recc->priority = hd_recommendation_data->priority;
+    if (hd_recommendation_data->plan_id != NULL) {
+        size = strlen(hd_recommendation_data->plan_id);
+        g_pMeshAgent->channel_plan_data->HD_recc->plan_id = (char *) calloc (size+1,sizeof(char)); 
+        if (!g_pMeshAgent->channel_plan_data->HD_recc->plan_id) {
+            MeshError("%s %d : Memory allocation failed.\n",__FUNCTION__,__LINE__);
+            free_channel_plan_global();
+            return;
+        }
+        rc = strcpy_s(g_pMeshAgent->channel_plan_data->HD_recc->plan_id,size+1,hd_recommendation_data->plan_id);
+        if (rc != EOK)
+            MeshError("%s Error in string copying.\n",__func__);
+    }
+    g_pMeshAgent->channel_plan_data->HD_recc->expiry = hd_recommendation_data->expiry;
+    if (hd_recommendation_data->radio_config != NULL) {
+        g_pMeshAgent->channel_plan_data->HD_recc->radio_config = (radio_channel_config *)calloc(1,sizeof(radio_channel_config));
+        if (!g_pMeshAgent->channel_plan_data->HD_recc->radio_config) {
+            MeshError("%s %d : Memory allocation failed.\n",__FUNCTION__,__LINE__);
+            free_channel_plan_global();
+            return;
+        }
+        memcpy(g_pMeshAgent->channel_plan_data->HD_recc->radio_config,hd_recommendation_data->radio_config,sizeof(radio_channel_config));
+    }
+}
+
+void channelplan_copy_to_global (channel_plan_doc_t *channel_plan_doc) {
+    errno_t rc = -1;    
+    int size = 0;
+    if (channel_plan_doc == NULL) {
+        MeshError("channel_plan_doc_t is NULL\n");
+        return;
+    }
+    
+    /*If memory was allocated to g_pMeshAgent->keepout_channel_data during
+     * initialization, free that memory before reallocating it, to avoid heap corruption*/
+    free_channel_plan_global();
+    g_pMeshAgent->channel_plan_data = (channel_plan_doc_t *)calloc(1,sizeof(channel_plan_doc_t));
+    if (!g_pMeshAgent->channel_plan_data) {
+        MeshError("%s %d : Memory allocation failed.\n",__FUNCTION__,__LINE__);
+        return;
+    }
+    g_pMeshAgent->channel_plan_data->transaction_id = channel_plan_doc->transaction_id;
+    g_pMeshAgent->channel_plan_data->version = channel_plan_doc->version;
+    if (channel_plan_doc->subdoc_name == NULL) {
+        MeshError("%s Received empty subdoc_name\n",__func__);
+        free_channel_plan_global();
+        return;
+    }
+    g_pMeshAgent->channel_plan_data->subdoc_name = (char *)calloc(strlen(channel_plan_doc->subdoc_name)+1,sizeof(char));
+    if (!g_pMeshAgent->channel_plan_data->subdoc_name) {
+        MeshError("%s %d : Memory allocation failed.\n",__FUNCTION__,__LINE__);
+        free_channel_plan_global();
+        return;
+    }
+    size = strlen(channel_plan_doc->subdoc_name);
+    rc = strcpy_s(g_pMeshAgent->channel_plan_data->subdoc_name,size+1,channel_plan_doc->subdoc_name);
+    if (rc != EOK) 
+        MeshError("%s Error in string copying.\n",__func__);
+    if (channel_plan_doc->keepout_channel_list) {
+        keepout_channel_copy_to_global(channel_plan_doc);
+    }
+    if (g_pMeshAgent->HDRecommendation_Enable && channel_plan_doc->HD_recc) {
+        hd_recommendation_copy_to_global(channel_plan_doc->HD_recc);
+    }
 }
 
 bool  mesh_msgpack_decode(char* pString, int decode_size, eBlobType type)
@@ -558,26 +625,52 @@ bool  mesh_msgpack_decode(char* pString, int decode_size, eBlobType type)
         }
         else if (type == CHANNEL_PLAN_DATA)
         {
-            channel_keep_out_doc_t *keepout_channel_data = NULL;
-            keepout_channel_data = (channel_keep_out_doc_t *) blob_data_convert( decodeMsg, size+1,CHANNEL_PLAN_DATA);
-            if (keepout_channel_data != NULL ) {
-                char* payload = channel_plan_event_data_get(keepout_channel_data);
-                if (payload) {
-                    keepout_channel_copy_to_global(keepout_channel_data);
-                    save_channel_plan_tofile(payload);
-                 }
-                if (!push_blob_request("channelplan",keepout_channel_data,keepout_channel_data->version,keepout_channel_data->transaction_id,CHANNEL_PLAN_DATA))
+            channel_plan_doc_t *channel_plan_data = NULL;
+            char * keepout_payload = NULL;
+            char * hd_recc_payload = NULL;
+            channel_plan_data = (channel_plan_doc_t *) blob_data_convert( decodeMsg, size+1,CHANNEL_PLAN_DATA);
+            if (channel_plan_data != NULL ) {
+                if (channel_plan_data->subdoc_name && (strcmp(channel_plan_data->subdoc_name, "channelplan") == 0)) {
+                    keepout_payload = channel_keepout_event_data_get(channel_plan_data);
+                    hd_recc_payload = hd_recommendation_event_data_get(channel_plan_data);
+                }
+                if (keepout_payload && hd_recc_payload) {
+                    //publish keep_out data and copy it to persistent storage
+                    save_channel_keepout_tofile(keepout_payload);
+                    publishRBUSEvent(CHANNEL_KEEP_OUT_EVENT, (void *)keepout_payload,handle);
+                    free(keepout_payload);
+
+                    // Check if HD recommendation RFC is enabled
+                    if (g_pMeshAgent->HDRecommendation_Enable)
+                    {
+                        // publish hd_recc data and copy it to persistent storage
+                        publishRBUSEvent(HD_RECOMMENDATION_EVENT, (void *)hd_recc_payload,handle);
+                        save_hdrecc_tofile(hd_recc_payload);
+                    }
+                    else
+                    {
+                        MeshInfo("%s HD recommendation RFC is disabled. Ignoring HD Recommendation\n", __func__);
+                    }
+                    free(hd_recc_payload);
+                    publishRBUSEvent(CHANNEL_PLAN_COMMIT, (void *)"",handle);
+                    channelplan_copy_to_global(channel_plan_data);
+                } else {
+                    MeshError("%s: Invalid channel plan blob received", __func__);
+                    if (keepout_payload) {
+                        free(keepout_payload);
+                        keepout_payload = NULL;
+                    }
+                    if (hd_recc_payload) {
+                        free(hd_recc_payload);
+                        hd_recc_payload = NULL;
+                    }
+                }
+                if (!push_blob_request("channelplan",channel_plan_data,channel_plan_data->version,channel_plan_data->transaction_id,CHANNEL_PLAN_DATA))
                 {
                     MeshInfo("push_blob_request failed for CHANNEL_PLAN_DATA\n");
-                    destroy_channelplandoc(keepout_channel_data);
+                    destroy_channelplandoc(channel_plan_data);
                     ret = FALSE;
                 } 
-                if (payload) {
-#ifndef DBUS_SUPPORT
-                    publishRBUSEvent(CHANNEL_PLAN_DATA_EVENT, (void *)payload,handle);
-#endif
-                    free(payload);
-                }
             }
         }
     }
@@ -1218,7 +1311,7 @@ size_t mesh_calc_timeout_handler(size_t numOfEntries)
 pErr channel_plan_execute_timeout_handler(void *Data)
 {
     MeshInfo("In channel_plan_execute_timeout_handler");
-    channel_keep_out_doc_t *keepout_channel_data = (channel_keep_out_doc_t *)Data;
+    channel_plan_doc_t *keepout_channel_data = (channel_plan_doc_t *)Data;
     pErr execRetVal = NULL;
 
     if (keepout_channel_data == NULL)
@@ -1259,7 +1352,7 @@ void channel_plan_free_timeout_handler(void *arg)
 
     if (blob_exec_data != NULL)
     {
-        channel_keep_out_doc_t *keepout_channel_data = (channel_keep_out_doc_t *) blob_exec_data->user_data;
+        channel_plan_doc_t *keepout_channel_data = (channel_plan_doc_t *) blob_exec_data->user_data;
         if (keepout_channel_data != NULL)
         {
             destroy_channelplandoc(keepout_channel_data);
@@ -1269,4 +1362,3 @@ void channel_plan_free_timeout_handler(void *arg)
     }
     return;
 }
-

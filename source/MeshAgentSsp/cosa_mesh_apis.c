@@ -255,8 +255,10 @@ rbusDataElement_t meshRbusDataElements[NUM_OF_RBUS_PARAMS] = {
 	{EVENT_MESH_BACKHAUL_IFNAME, RBUS_ELEMENT_TYPE_EVENT, {rbusGetStringHandler, NULL, NULL, NULL, rbusEventSubHandler, NULL}},
         {EVENT_MESH_ETHERNETBHAUL_UPLINK, RBUS_ELEMENT_TYPE_EVENT, {rbusGetBoolHandler, NULL, NULL, NULL, rbusEventSubHandler, NULL}}
 #endif
-        ,{EVENT_CHANNEL_PLAN_DATA, RBUS_ELEMENT_TYPE_EVENT, {rbusGetStringHandler, NULL, NULL, NULL, rbusEventSubHandler, NULL}},
-         {EVENT_RECORDER_ENABLE, RBUS_ELEMENT_TYPE_EVENT, {rbusGetStringHandler, NULL, NULL, NULL, rbusEventSubHandler, NULL}}
+        ,{EVENT_RECORDER_ENABLE, RBUS_ELEMENT_TYPE_EVENT, {rbusGetStringHandler, NULL, NULL, NULL, rbusEventSubHandler, NULL}},
+        {EVENT_CHANNEL_KEEPOUT, RBUS_ELEMENT_TYPE_EVENT, {rbusGetStringHandler, NULL, NULL, NULL, rbusEventSubHandler, NULL}},
+        {EVENT_HD_RECOMMENDATION, RBUS_ELEMENT_TYPE_EVENT, {rbusGetStringHandler, NULL, NULL, NULL, rbusEventSubHandler, NULL}},
+        {EVENT_CHANNELPLAN_COMMIT, RBUS_ELEMENT_TYPE_EVENT, {rbusGetStringHandler, NULL, NULL, NULL, rbusEventSubHandler, NULL}}
 };
 #endif
 
@@ -2863,6 +2865,22 @@ bool meshSet_HCMUploadEnable_syscfg(bool enable)
     return true;
 }
 
+bool meshSet_HDRecommendation_Syscfg(bool enable)
+{
+    bool success = false;
+    MeshInfo("%s Setting mesh_hd_recommendation_enable in syscfg to %d\n", __FUNCTION__, enable);
+    if(Mesh_SysCfgSetStr("mesh_hd_recommendation_enable", (enable?"true":"false"), true) != 0)
+    {
+        MeshInfo("Failed to set the mesh_hd_recommendation_enable in syscfg\n");
+    }
+    else
+    {
+        MeshInfo("mesh_hd_recommendation_enable set in the syscfg successfully\n");
+        success = true;
+    }
+    return success;
+}
+
 static bool OpensyncSetSyscfg(bool enable)
 {
     int i =0;
@@ -3398,16 +3416,38 @@ rbusError_t rbusGetStringHandler(rbusHandle_t handle, rbusProperty_t property, r
         if(payload)
             rbusValue_SetString(value,payload);
     }
-    else if (strcmp(name,EVENT_CHANNEL_PLAN_DATA) == 0)
+    else if (strcmp(name,EVENT_CHANNEL_KEEPOUT) == 0)
     {
-        channel_keep_out_doc_t  *keepout_channel_data;
-        keepout_channel_data = g_pMeshAgent->keepout_channel_data;
-        if (keepout_channel_data != NULL) {
-            payload = channel_plan_event_data_get(keepout_channel_data);
+        channel_plan_doc_t  *channel_plan_data;
+        channel_plan_data = g_pMeshAgent->channel_plan_data;
+        if (channel_plan_data != NULL) {
+            payload = channel_keepout_event_data_get(channel_plan_data);
             if (payload) {
                 rbusValue_SetString(value,payload);
             }
 	}
+        else {
+            payload = strdup("{}");
+            rbusValue_SetString(value,payload);
+        }
+    }
+    else if (strcmp(name,EVENT_HD_RECOMMENDATION) == 0)
+    {
+        channel_plan_doc_t *channel_plan;
+        channel_plan = g_pMeshAgent->channel_plan_data;
+        if (channel_plan != NULL) {
+            payload = hd_recommendation_event_data_get(channel_plan);
+            if (payload) {
+               rbusValue_SetString(value,payload);
+            }
+            else if (channel_plan->HD_recc->is_blob_expired) {
+                MeshInfo("HD recommendation blob expired, sending empty payload\n");
+                payload = strdup("{}");
+                free_hd_recc_global();
+                save_hdrecc_tofile(payload);
+                rbusValue_SetString(value,payload);
+            }
+        }
         else {
             payload = strdup("{}");
             rbusValue_SetString(value,payload);
@@ -4311,6 +4351,38 @@ bool Mesh_SetMeshWifiMotion(bool enable, bool init, bool commitSyscfg)
         }
         g_pMeshAgent->meshwifiMotionEnable = enable;
     }
+    return TRUE;
+}
+
+bool Mesh_SetHDRecommendationEnable(bool enable, bool init, bool commitSyscfg)
+{
+    // If the enable value is different or this is during setup - make it happen.
+    if (init || Mesh_GetEnabled("mesh_hd_recommendation_enable") != enable)
+    {
+        MeshInfo("%s: mesh HDRecommendation Commit:%d, Enable:%d\n",
+            __FUNCTION__, commitSyscfg, enable);
+        if(commitSyscfg) {
+            meshSet_HDRecommendation_Syscfg(enable);
+        }
+        g_pMeshAgent->HDRecommendation_Enable = enable;
+
+        // If HD Recommendation is disabled, reset the HD recommendation state
+        if (!enable)
+        {
+            char *payload = strdup("{}");
+            rbusValue_t value;
+
+            rbusValue_Init(&value);
+            rbusValue_SetString(value, payload);
+            publishRBUSEvent(HD_RECOMMENDATION_EVENT, (void *)payload, handle);
+            save_hdrecc_tofile(payload);
+            free_hd_recc_global();
+
+            rbusValue_Release(value);
+            free(payload);
+        }
+    }
+
     return TRUE;
 }
 
@@ -5570,6 +5642,38 @@ static void Mesh_SetDefaults(ANSC_HANDLE hThisObject)
                MeshInfo("hcm_recording_upload_enable status error from syscfg , setting default true\n");
                Recorder_UploadEnable(true,true,true);
             }
+        }
+    }
+
+    out_val[0]='\0';
+    if(Mesh_SysCfgGetStr("mesh_hd_recommendation_enable", out_val, sizeof(out_val)) != 0)
+    {
+        MeshInfo("Syscfg error, Setting mesh_hd_recommendation_enable mode to default true\n");
+        Mesh_SetHDRecommendationEnable(true,true,true);
+    }
+    else
+    {
+        rc = strcmp_s("true",strlen("true"),out_val,&ind);
+        ERR_CHK(rc);
+        if((ind == 0) && (rc == EOK))
+        {
+           MeshInfo("Setting initial mesh_hd_recommendation_enable mode to true\n");
+           Mesh_SetHDRecommendationEnable(true,true,false);
+        }
+        else
+        {
+           rc = strcmp_s("false",strlen("false"),out_val,&ind);
+           ERR_CHK(rc);
+           if((ind == 0) && (rc == EOK))
+           {
+              MeshInfo("Setting initial mesh_hd_recommendation_enable mode to false\n");
+              Mesh_SetHDRecommendationEnable(false,true,false);
+           }
+           else
+           {
+              MeshInfo("mesh_hd_recommendation_enable status error from syscfg , setting default true\n");
+              Mesh_SetHDRecommendationEnable(true,true,true);
+           }
         }
     }
 
@@ -7983,6 +8087,10 @@ static int Mesh_Init(ANSC_HANDLE hThisObject)
 
     if (!channel_keepout_init()) {
         MeshError("channel_keepout_init failed..\n");
+    }
+
+    if (!hd_recommendation_init()) {
+        MeshError("%s hd_recommendation_init failed..\n",__func__);
     }
 
     // MeshInfo("Exiting from %s\n",__FUNCTION__);

@@ -48,7 +48,7 @@
 
 #endif
 
-#define match(p, s) (((strncmp((p)->key.via.str.ptr, s, (p)->key.via.str.size))== 0)&&((sizeof(s)-1) == (p)->key.via.str.size))?0:1
+#define match(p, s) ((((strncmp((p)->key.via.str.ptr, s, (p)->key.via.str.size))== 0)&&((sizeof(s)-1) == (p)->key.via.str.size))?0:1)
 
 #define member_size(type, member) sizeof(((type *)0)->member)
 // Return number of elements in array
@@ -119,7 +119,7 @@ typedef enum {
     CONFIGS,
     INTERFERENCE,
     WIFI_MOTION,
-    CHANNEL_PLAN_DATA 
+    CHANNEL_PLAN_DATA
 }eBlobType;
 
 typedef enum {
@@ -416,13 +416,39 @@ typedef struct {
     } config;
 } channel_keep_out;
 
+typedef enum {
+    HT_UNSUPPORTED,
+    HT_20,
+    HT_80,
+    HT_160,
+    HT_320
+}channel_bandwidth;
+
+typedef struct {
+    uint8_t radio6G_bandwidth;
+    uint16_t radio6G_channel;
+    uint8_t radio5G_bandwidth;
+    uint16_t radio5G_channel;
+    uint8_t radio2G_bandwidth;
+    uint16_t radio2G_channel;
+}radio_channel_config;
+
+typedef struct {
+    int priority;
+    char *plan_id;
+    uint64_t expiry;
+    bool is_blob_expired;
+    radio_channel_config *radio_config;
+} HD_recc;
+
 typedef struct {
     char *       subdoc_name;
     uint32_t     version;
     uint16_t     transaction_id;
     int          count;
     channel_keep_out    *keepout_channel_list;
-}channel_keep_out_doc_t;
+    HD_recc             *HD_recc;
+}channel_plan_doc_t;
 
 typedef union {
     char *string_value;
@@ -512,7 +538,11 @@ void steeringprofile_blob_dump(sp_doc_t *sp);
 bool push_blob_request(char * name, void *data, uint32_t version, uint16_t transaction_id,eBlobType blob_type);
 void channel_keepout_doc_init(char *buffer);
 void channel_keepout_radio_config_init(cJSON * json_radio,radio_keepout_channels *radio);
-char *channel_plan_event_data_get(channel_keep_out_doc_t *keepout_channel_data);
+char *channel_keepout_event_data_get(channel_plan_doc_t *channel_plan_data);
+char * hd_recommendation_event_data_get(channel_plan_doc_t *channel_plan_data);
 bool channel_keepout_init();
+bool hd_recommendation_init();
 void free_channel_keepout_global();
+void free_channel_plan_global();
+void free_hd_recc_global();
 #endif

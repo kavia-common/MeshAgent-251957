@@ -85,6 +85,14 @@ SecureBackhaul_GetParamBoolValue
     );
 
 BOOL
+HDRecommendation_GetParamBoolValue
+    (
+        ANSC_HANDLE                 hInsContext,
+        char*                       ParamName,
+        BOOL*                       pBool
+    );
+
+BOOL
 GreAcc_GetParamBoolValue
     (
         ANSC_HANDLE                 hInsContext,
@@ -143,6 +151,14 @@ XleAdaptiveFh_SetParamBoolValue
 
 BOOL
 SecureBackhaul_SetParamBoolValue
+    (
+        ANSC_HANDLE                 hInsContext,
+        char*                       ParamName,
+        BOOL                        bValue
+    );
+
+BOOL
+HDRecommendation_SetParamBoolValue
     (
         ANSC_HANDLE                 hInsContext,
         char*                       ParamName,

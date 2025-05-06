@@ -69,6 +69,8 @@ COSA_Init
     pPlugInfo->RegisterFunction(pPlugInfo->hContext, "XleAdaptiveFh_SetParamBoolValue",  XleAdaptiveFh_SetParamBoolValue);
     pPlugInfo->RegisterFunction(pPlugInfo->hContext, "SecureBackhaul_GetParamBoolValue",  SecureBackhaul_GetParamBoolValue);
     pPlugInfo->RegisterFunction(pPlugInfo->hContext, "SecureBackhaul_SetParamBoolValue",  SecureBackhaul_SetParamBoolValue);
+    pPlugInfo->RegisterFunction(pPlugInfo->hContext, "HDRecommendation_GetParamBoolValue",  HDRecommendation_GetParamBoolValue);
+    pPlugInfo->RegisterFunction(pPlugInfo->hContext, "HDRecommendation_SetParamBoolValue",  HDRecommendation_SetParamBoolValue);
 
     /* Create MeshAgent Object for Settings */
     g_pMeshAgent = (PCOSA_DATAMODEL_MESHAGENT)CosaMeshAgentCreate();
