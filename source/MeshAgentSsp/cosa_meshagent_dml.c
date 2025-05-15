@@ -772,6 +772,63 @@ MeshAgent_GetParamStringValue
     return -1;
 }
 
+/**********************************************************************
+
+    caller:     owner of this object
+
+    prototype:
+
+        BOOL
+        Recorder_GetParamBoolValue
+            (
+                ANSC_HANDLE                 hInsContext,
+                char*                       ParamName,
+                BOOL*                       pBool
+            );
+
+    description:
+
+        This function is called to retrieve Boolean parameter value for RFC Recorder Enable
+
+    argument:   ANSC_HANDLE                 hInsContext,
+                The instance handle;
+
+                char*                       ParamName,
+                The parameter name;
+
+                BOOL*                       pBool
+                The buffer of returned boolean value;
+
+    return:     TRUE if succeeded.
+
+**********************************************************************/
+BOOL
+Recorder_GetParamBoolValue
+    (
+        ANSC_HANDLE                 hInsContext,
+        char*                       ParamName,
+        BOOL*                       pBool
+    )
+{
+    UNREFERENCED_PARAMETER(hInsContext);
+    errno_t rc = -1;
+    int ind = -1;
+    /* check the parameter name and return the corresponding value */
+
+    rc = strcmp_s("Enable",strlen("Enable"),ParamName,&ind);
+    ERR_CHK(rc);
+    if( (ind == 0) && (rc == EOK))
+    {
+        MeshInfo("Recorder state \n");
+        *pBool =  g_pMeshAgent->recorderEnable;
+        return TRUE;
+    }
+
+    else
+     MeshWarning("Unsupported parameter '%s'\n", ParamName);
+    return FALSE;
+}
+
 /**********************************************************************  
 
     caller:     owner of this object 
@@ -1386,6 +1443,161 @@ MeshPrioritization_SetParamBoolValue
     }
     else
      MeshWarning("Unsupported parameter '%s'\n", ParamName);
+    return FALSE;
+}
+
+/**********************************************************************
+
+    caller:     owner of this object
+
+    prototype:
+
+        BOOL
+        Recorder_SetParamBoolValue
+            (
+                ANSC_HANDLE                 hInsContext,
+                char*                       ParamName,
+                BOOL                        bValue
+            );
+
+    description:
+
+        This function is called to set BOOL parameter value for Recorder;
+
+    argument:   ANSC_HANDLE                 hInsContext,
+                The instance handle;
+
+                char*                       ParamName,
+                The parameter name;
+
+                BOOL                        bValue
+                The updated BOOL value;
+
+    return:     TRUE if succeeded.
+
+**********************************************************************/
+BOOL
+Recorder_SetParamBoolValue
+    (
+        ANSC_HANDLE                 hInsContext,
+        char*                       ParamName,
+        BOOL                        bValue
+    )
+{
+    UNREFERENCED_PARAMETER(hInsContext);
+
+
+    if (strcmp(ParamName, "Enable") == 0)
+    {
+        Recorder_SetEnable(bValue,false, true);
+        return TRUE;
+    }
+
+    MeshWarning("Recorder Unsupported '%s'\n", ParamName);
+
+    return FALSE;
+}
+
+/**********************************************************************
+    caller:     owner of this object
+
+    prototype:
+
+        BOOL
+        RecorderUpload_GetParamBoolValue
+            (
+                ANSC_HANDLE                 hInsContext,
+                char*                       ParamName,
+                BOOL*                       pBool
+            );
+
+    description:
+
+        This function is called to retrieve Boolean parameter value for Recorder Upload;
+
+    argument:   ANSC_HANDLE                 hInsContext,
+                The instance handle;
+
+                char*                       ParamName,
+                The parameter name;
+
+                BOOL*                       pBool
+                The buffer of returned boolean value;
+
+    return:     TRUE if succeeded.
+ ***********************************************************************/
+BOOL
+RecorderUpload_GetParamBoolValue
+    (
+        ANSC_HANDLE                 hInsContext,
+        char*                       ParamName,
+        BOOL*                       pBool
+    )
+{
+    UNREFERENCED_PARAMETER(hInsContext);
+    errno_t rc = -1;
+    int ind = -1;
+    /* check the parameter name and return the corresponding value */
+    rc = strcmp_s("Enable",strlen("Enable"),ParamName,&ind);
+    ERR_CHK(rc);
+    if( (ind == 0) && (rc == EOK))
+    {
+        MeshInfo("Recorder Upload state \n");
+        *pBool =  g_pMeshAgent->hcm_recording_upload_enable;
+        return TRUE;
+    }
+    else
+        MeshWarning("Unsupported parameter '%s'\n", ParamName);
+    return FALSE;
+}
+
+/***********************************************************************
+
+    caller:     owner of this object
+
+    prototype:
+
+        BOOL
+        RecorderUpload_SetParamBoolValue
+            (
+                ANSC_HANDLE                 hInsContext,
+                char*                       ParamName,
+                BOOL                        bValue
+            );
+
+    description:
+
+        This function is called to set BOOL parameter value for Recorder Upload;
+
+    argument:   ANSC_HANDLE                 hInsContext,
+                The instance handle;
+
+                char*                       ParamName,
+                The parameter name;
+
+                BOOL                        bValue
+                The updated BOOL value;
+
+    return:     TRUE if succeeded.
+***********************************************************************/
+BOOL
+RecorderUpload_SetParamBoolValue
+    (
+        ANSC_HANDLE                 hInsContext,
+        char*                       ParamName,
+        BOOL                        bValue
+    )
+{
+    UNREFERENCED_PARAMETER(hInsContext);
+
+    if (strcmp(ParamName, "Enable") == 0)
+    {
+        Recorder_UploadEnable(bValue,false, true);
+        return TRUE;
+    }
+
+    MeshWarning("Unsupported parameter '%s'\n", ParamName);
+
     return FALSE;
 }
 

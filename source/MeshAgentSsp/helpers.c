@@ -26,6 +26,7 @@
 #include "helpers.h"
 #include "safec_lib_common.h"
 #include "cosa_meshagent_internal.h"
+#include "cosa_apis_util.h"
 #include <cjson/cJSON.h>
 /*----------------------------------------------------------------------------*/
 /*                                   Macros                                   */

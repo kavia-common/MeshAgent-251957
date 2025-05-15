@@ -28,7 +28,7 @@ Environment="LOG4C_RCPATH=/etc"
 EnvironmentFile=/etc/device.properties
 WorkingDirectory=/usr/ccsp/mesh
 ExecStart=/usr/bin/meshAgent -subsys $Subsys
-ExecStartPost=/bin/sh -c '/usr/ccsp/mesh/channel_keepout_setup.sh'
+ExecStartPost=/bin/sh -c '/usr/ccsp/mesh/add_cron_entries.sh'
 Restart=always
 
 

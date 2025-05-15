@@ -133,6 +133,13 @@ bool Mesh_SetMeshWifiOptimizationMqttBroker(char *broker, bool init, bool commit
 bool Mesh_SetMeshCaCert(bool enable, bool init, bool commitSyscfg);
 
 /**
+ * @brief Mesh Agent Set Ca Cert
+ *
+ * This function will send recorder config rbus
+ */
+bool Mesh_sendRecorderConfig();
+
+/**
  * @brief Mesh Agent enable/disable DscpInheritKernelModule
  *
  * This function will set  dscp_inherit kernel module rfc

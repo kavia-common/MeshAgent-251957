@@ -255,7 +255,8 @@ rbusDataElement_t meshRbusDataElements[NUM_OF_RBUS_PARAMS] = {
 	{EVENT_MESH_BACKHAUL_IFNAME, RBUS_ELEMENT_TYPE_EVENT, {rbusGetStringHandler, NULL, NULL, NULL, rbusEventSubHandler, NULL}},
         {EVENT_MESH_ETHERNETBHAUL_UPLINK, RBUS_ELEMENT_TYPE_EVENT, {rbusGetBoolHandler, NULL, NULL, NULL, rbusEventSubHandler, NULL}}
 #endif
-        ,{EVENT_CHANNEL_PLAN_DATA, RBUS_ELEMENT_TYPE_EVENT, {rbusGetStringHandler, NULL, NULL, NULL, rbusEventSubHandler, NULL}}
+        ,{EVENT_CHANNEL_PLAN_DATA, RBUS_ELEMENT_TYPE_EVENT, {rbusGetStringHandler, NULL, NULL, NULL, rbusEventSubHandler, NULL}},
+         {EVENT_RECORDER_ENABLE, RBUS_ELEMENT_TYPE_EVENT, {rbusGetStringHandler, NULL, NULL, NULL, rbusEventSubHandler, NULL}}
 };
 #endif
 
@@ -391,7 +392,8 @@ MeshSync_MsgItem meshSyncMsgArr[] = {
   {MESH_EBH_INFO,                         "MESH_EBH_INFO",                        "ebh_info"},
   {MESH_WIFI_DYNAMIC_PROFILE,             "MESH_WIFI_DYNAMIC_PROFILE",            "wifiDynamicProfile"},
   {MESH_FIREWALL_START,                   "MESH_FIREWALL_START",                  "firewall-status"},
-  {MESH_DSCP_INHERIT_ENABLE,              "MESH_DSCP_INHERIT_ENABLE",             "dscp_inherit_enable"}
+  {MESH_DSCP_INHERIT_ENABLE,              "MESH_DSCP_INHERIT_ENABLE",             "dscp_inherit_enable"},
+  {MESH_RECORDER_ENABLE,                  "MESH_RECORDER_ENABLE",                 "recorder_enable"}
     };
 typedef struct
 {
@@ -2849,6 +2851,18 @@ static bool meshSet_SecureBackhaul_Syscfg(bool enable)
     return success;
 }
 
+bool meshSet_HCMUploadEnable_syscfg(bool enable)
+{
+    MeshInfo("%s Setting hcm_recording_upload_enable in syscfg to %d\n", __FUNCTION__, enable);
+    if(Mesh_SysCfgSetStr("hcm_recording_upload_enable", (enable?"true":"false"), true) != 0)
+    {
+        MeshInfo("Failed to set the hcm_recording_upload_enable in syscfg\n");
+        return false;
+    }
+    MeshInfo("hcm_recording_upload_enable set in the syscfg successfully\n");
+    return true;
+}
+
 static bool OpensyncSetSyscfg(bool enable)
 {
     int i =0;
@@ -3041,6 +3055,68 @@ bool Mesh_handleDscpInheritKernelModule(bool enable)
         }
     }
     return TRUE;
+}
+
+/**
+ * @brief Send recorder Enable/Disable
+ *
+ * This function will send the recorder rfc
+ * via rbus to TS
+ */
+
+bool Mesh_sendRecorderConfig()
+{
+    bool success = TRUE;
+    int recorder_enable = 0;
+
+    MeshInfo("Entering into %s\n",__FUNCTION__);
+    recorder_enable  = g_pMeshAgent->recorderEnable ?  1 : 0;
+    publishRBUSEvent(RECORDER_ENABLE_EVENT, (void *)&recorder_enable,handle);
+
+    return success;
+}
+
+
+/**
+ * @brief Recorder Enable/Disable
+ *
+ * This function will enable/disable recorder
+ */
+
+bool Recorder_SetEnable(bool enable, bool init, bool commitSyscfg)
+{
+    bool ret = false;
+
+ // If the enable value is different or this is during setup - make it happen.
+    if (init || Mesh_GetEnabled(meshSyncMsgArr[MESH_RECORDER_ENABLE].sysStr) != enable)
+    {
+        MeshInfo("%s:recorder enable Commit:%d, Enable:%d\n",
+            __FUNCTION__, commitSyscfg, enable);
+        if(commitSyscfg) {
+            ret = meshSetSyscfgBool(enable,MESH_RECORDER_ENABLE);
+        }
+
+        if (ret == true || commitSyscfg == false)
+            g_pMeshAgent->recorderEnable = enable;
+
+         Mesh_sendRecorderConfig();
+    }
+    return TRUE;
+}
+
+bool Recorder_UploadEnable(bool enable, bool init, bool commitSyscfg)
+{
+    bool ret = false;
+    if (init || Mesh_GetEnabled("hcm_recording_upload_enable") != enable)
+    {
+        MeshInfo("%s:recorder upload enable Commit:%d, Enable:%d\n",
+            __FUNCTION__, commitSyscfg, enable);
+        if(commitSyscfg) {
+            ret = meshSet_HCMUploadEnable_syscfg(enable);
+        }
+        g_pMeshAgent->hcm_recording_upload_enable = enable;
+    }
+    return ret;
 }
 
 /**
@@ -5339,6 +5415,38 @@ static void Mesh_SetDefaults(ANSC_HANDLE hThisObject)
     }
 
     out_val[0]='\0';
+    if (Mesh_SysCfgGetStr(meshSyncMsgArr[MESH_RECORDER_ENABLE].sysStr, out_val, sizeof(out_val)) != 0)
+    {
+        MeshInfo("Syscfg error, Setting recorder to default\n");
+        Recorder_SetEnable(false, true, true);
+    }
+    else
+    {
+        rc = strcmp_s("true", strlen("true"), out_val, &ind);
+        ERR_CHK(rc);
+        if ((ind == 0) && (rc == EOK))
+        {
+            MeshInfo("Setting initial recorder state to true\n");
+            Recorder_SetEnable(true, true, false);
+        }
+        else
+        {
+            rc = strcmp_s("false", strlen("false"), out_val, &ind);
+            ERR_CHK(rc);
+            if ((ind == 0) && (rc == EOK))
+            {
+                MeshInfo("Setting initial recorder state to false\n");
+                Recorder_SetEnable(false, true, false);
+            }
+            else
+            {
+                MeshInfo("Recorder state error, setting default\n");
+                Recorder_SetEnable(false, true, true);
+            }
+        }
+    }
+
+    out_val[0]='\0';
     if(Mesh_SysCfgGetStr(meshSyncMsgArr[MESH_CA_CERT].sysStr, out_val, sizeof(out_val)) != 0)
     {   
         MeshInfo("Syscfg error, Setting %s  to default false\n",meshSyncMsgArr[MESH_CA_CERT].sysStr);
@@ -5431,6 +5539,37 @@ static void Mesh_SetDefaults(ANSC_HANDLE hThisObject)
               MeshInfo("optimized mesh retry error from syscfg , setting default\n");
               Mesh_SetMeshRetryOptimized(false,true,true);
            }
+        }
+    }
+
+    out_val[0]='\0';
+    if(Mesh_SysCfgGetStr("hcm_recording_upload_enable", out_val, sizeof(out_val)) != 0) {
+        MeshInfo("Syscfg error, Setting hcm_recording_upload_enable mode to default true\n");
+        Recorder_UploadEnable(true,true,true);
+    }
+    else
+    {
+        rc = strcmp_s("true",strlen("true"),out_val,&ind);
+        ERR_CHK(rc);
+        if((ind == 0) && (rc == EOK))
+        {
+           MeshInfo("Setting initial hcm_recording_upload_enable mode to true\n");
+           Recorder_UploadEnable(true,true,false);
+        }
+        else
+        {
+            rc = strcmp_s("false",strlen("false"),out_val,&ind);
+            ERR_CHK(rc);
+            if((ind == 0) && (rc == EOK))
+            {
+               MeshInfo("Setting initial hcm_recording_upload_enable mode to false\n");
+               Recorder_UploadEnable(false,true,false);
+            }
+            else
+            {
+               MeshInfo("hcm_recording_upload_enable status error from syscfg , setting default true\n");
+               Recorder_UploadEnable(true,true,true);
+            }
         }
     }
 

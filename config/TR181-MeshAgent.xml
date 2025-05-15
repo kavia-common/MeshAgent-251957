@@ -118,6 +118,40 @@
                                     </parameters>
                                 </object>
                                 <object>
+                                    <name>Recorder</name>
+                                    <objectType>object</objectType>
+                                    <functions>
+                                        <func_GetParamBoolValue>Recorder_GetParamBoolValue</func_GetParamBoolValue>
+                                        <func_SetParamBoolValue>Recorder_SetParamBoolValue</func_SetParamBoolValue>
+                                    </functions>
+                                    <parameters>
+                                        <parameter>
+                                            <name>Enable</name>
+                                            <type>boolean</type>
+                                            <syntax>bool</syntax>
+                                            <writable>true</writable>
+                                        </parameter>
+                                    </parameters>
+                                    <objects>
+                                        <object>
+                                            <name>Upload</name>
+                                            <objectType>object</objectType>
+                                            <functions>
+                                                <func_GetParamBoolValue>RecorderUpload_GetParamBoolValue</func_GetParamBoolValue>
+                                                <func_SetParamBoolValue>RecorderUpload_SetParamBoolValue</func_SetParamBoolValue>
+                                            </functions>
+                                            <parameters>
+                                                <parameter>
+                                                    <name>Enable</name>
+                                                    <type>boolean</type>
+                                                    <syntax>bool</syntax>
+                                                    <writable>true</writable>
+                                                </parameter>
+                                            </parameters>
+                                        </object>
+                                    </objects>
+                                </object>
+                                <object>
                                     <name>MeshWifiOptimization</name>
                                     <objectType>object</objectType>
                                     <functions>

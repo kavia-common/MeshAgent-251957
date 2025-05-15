@@ -46,7 +46,6 @@
 #define      EXTENDER_MODE            1
 #define      TARGET_EXTENDER_TYPE (1 << 1)
 #define      TARGET_GW_TYPE       (1 << 0)
-
 #define MAC_SIZE 18
 #define MAX_MACS     3
 
@@ -97,9 +96,11 @@ eMeshStateType Mesh_GetMeshState();
 void Mesh_SendEthernetMac(char *mac);
 bool Mesh_SetOVS(bool enable, bool init, bool commitSyscfg);
 bool Mesh_SetSMAPP(bool enable);
+bool Recorder_SetEnable(bool enable, bool init, bool commitSyscfg);
 bool Mesh_SetMeshEthBhaul(bool enable, bool init, bool commitSyscfg);
 bool Mesh_SetXleAdaptiveFh(bool enable);
 bool Mesh_SetSecureBackhaul(bool enable);
+bool Recorder_UploadEnable(bool enable, bool init, bool commitSyscfg);
 bool Mesh_SetXleModeCloudCtrlEnable(bool enable, bool init, bool commitSyscfg);
 void Mesh_SetCacheStatus(bool enable, bool init, bool commitSyscfg);
 void Mesh_SetSecuritySchemaLegacy(bool enable, bool init, bool commitSyscfg);

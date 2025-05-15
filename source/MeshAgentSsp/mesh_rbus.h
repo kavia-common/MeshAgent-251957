@@ -38,6 +38,7 @@ typedef enum
     MESH_RBUS_PUBLISH_ETHBACKHAUL_UPLINK,
 #endif
     CHANNEL_PLAN_DATA_EVENT,
+    RECORDER_ENABLE_EVENT,
     MESH_RBUS_PUBLISH_EVENT_TOTAL
 } eMeshRbusPublishType;
 
@@ -46,13 +47,14 @@ typedef enum
 #define EVENT_MESH_WAN_IFNAME            "Device.X_RDK_MeshAgent.MeshWANLink.Interface.Name"
 #define EVENT_MESH_BACKHAUL_IFNAME       "Device.X_RDK_MeshAgent.MeshBackHaul.Ifname"
 #ifdef WAN_FAILOVER_SUPPORTED
-#define NUM_OF_RBUS_PARAMS                7
+#define NUM_OF_RBUS_PARAMS                8
 #else
-#define NUM_OF_RBUS_PARAMS                3
+#define NUM_OF_RBUS_PARAMS                4
 #endif
 #define EVENT_MWO_TOS_CONFIGURATION      "Device.X_RDK_MeshAgent.MWO.SteeringProfileData"
 #define EVENT_MWO_CLIENT_TO_PROFILE_MAP_EVENT "Device.X_RDK_MeshAgent.MWO.ClientProfileData"
 #define EVENT_CHANNEL_PLAN_DATA          "Device.X_RDK_MeshAgent.Mesh.ChannelPlan.Data.KeepOut"
+#define EVENT_RECORDER_ENABLE            "Device.X_RDK_MeshAgent.Recorder.Enable"
 #define MAX_IFNAME_LEN       64
 #define  CCSP_COMPONENT_ID                                      "com.cisco.spvtg.ccsp.meshagent"
 

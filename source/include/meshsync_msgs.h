@@ -34,7 +34,7 @@
 #define MAX_MODE_LEN         25
 #define MAX_SUBNET_LEN       25
 #define MAX_IP_LEN           64
-#define MESH_MAX_URL_LEN          256
+#define MESH_MAX_URL_LEN     256
 #define MAX_TXRATE_LEN       256
 #define MAX_CHANNEL_MODE_LEN 32
 #define MAX_MAC_ADDR_LEN     18
@@ -143,6 +143,7 @@ typedef enum {
     MESH_WIFI_DYNAMIC_PROFILE,
     MESH_FIREWALL_START,
     MESH_DSCP_INHERIT_ENABLE,
+    MESH_RECORDER_ENABLE,
     MESH_SYNC_MSG_TOTAL
 } eMeshSyncType;
 

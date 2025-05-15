@@ -27,7 +27,8 @@ MeshRbusPublishEvent  meshRbusPublishEvent[] = {
     {MESH_RBUS_PUBLISH_BACKHAUL_IFNAME,        EVENT_MESH_BACKHAUL_IFNAME,             MESH_TYPE_STRING,   0},
     {MESH_RBUS_PUBLISH_ETHBACKHAUL_UPLINK,     EVENT_MESH_ETHERNETBHAUL_UPLINK,        MESH_TYPE_BOOL,     0}
 #endif
-    ,{CHANNEL_PLAN_DATA_EVENT,                 EVENT_CHANNEL_PLAN_DATA,                MESH_TYPE_STRING,   0}
+    ,{CHANNEL_PLAN_DATA_EVENT,                 EVENT_CHANNEL_PLAN_DATA,                MESH_TYPE_STRING,   0},
+     {RECORDER_ENABLE_EVENT,                   EVENT_RECORDER_ENABLE,                  MESH_TYPE_BOOL,     0}
 };
 
 /**
