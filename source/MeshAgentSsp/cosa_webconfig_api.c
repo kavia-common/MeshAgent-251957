@@ -159,7 +159,9 @@ typedef pErr (*executeBlobRequest_fn_t) (void*);
 typedef int (*rollbackFunc_fn_t) ();
 typedef void (*freeResources_fn_t) (void *);
 
+#ifndef DBUS_SUPPORT
 extern rbusHandle_t handle;
+#endif
 static t_cache mb_cache;
 static t_cache mb_cache_bkup;
 
@@ -450,7 +452,9 @@ bool  mesh_msgpack_decode(char* pString, int decode_size, eBlobType type)
                     char* payload = steering_profile_event_data_get();
                     if (payload)
                     {
+#ifndef DBUS_SUPPORT
                         publishRBUSEvent(MWO_TOS_CONFIGURATION, (void *)payload,handle);
+#endif
                         free(payload);
                         g_pMeshAgent->meshSteeringProfileDefault = true;
                     }
@@ -479,7 +483,9 @@ bool  mesh_msgpack_decode(char* pString, int decode_size, eBlobType type)
                     char* payload = client_profile_event_data_get();
                     if (payload)
                     {
+#ifndef DBUS_SUPPORT
                         publishRBUSEvent(MWO_CLIENT_TO_PROFILE_MAP_EVENT, (void *)payload,handle);
+#endif
                         free(payload);
                         g_pMeshAgent->meshClientProfileReceived = true;
                     }
@@ -567,7 +573,9 @@ bool  mesh_msgpack_decode(char* pString, int decode_size, eBlobType type)
                     ret = FALSE;
                 } 
                 if (payload) {
+#ifndef DBUS_SUPPORT
                     publishRBUSEvent(CHANNEL_PLAN_DATA_EVENT, (void *)payload,handle);
+#endif
                     free(payload);
                 }
             }

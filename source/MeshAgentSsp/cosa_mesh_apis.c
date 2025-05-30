@@ -42,7 +42,10 @@
 #include <syscfg/syscfg.h>
 #include <sysevent/sysevent.h>
 #include <fcntl.h>
+#ifndef DBUS_SUPPORT
 #include <rbus.h>
+#include "mesh_rbus.h"
+#endif
 #include <sys/inotify.h>
 #include <cjson/cJSON.h>
 #ifdef WAN_FAILOVER_SUPPORTED
@@ -65,7 +68,6 @@
 #ifdef MESH_OVSAGENT_ENABLE
 #include "OvsAgentApi.h"
 #endif
-#include "mesh_rbus.h"
 #include "helpers.h"
 // TELEMETRY 2.0 //RDKB-26019
 #include <telemetry_busmessage_sender.h>
@@ -134,7 +136,9 @@ bool isXB3Platform = false;
 static bool s_SysEventHandler_ready = false;
 extern  ANSC_HANDLE             bus_handle;
 
+#ifndef DBUS_SUPPORT
 extern MeshRbusPublishEvent  meshRbusPublishEvent[];
+#endif
 
 static pthread_t mq_server_tid; // server thread id
 static pthread_t lease_server_tid; // dnsmasq lease thread id
@@ -159,6 +163,11 @@ pthread_mutex_t mesh_handler_mutex = PTHREAD_MUTEX_INITIALIZER;
 #if defined(ONEWIFI) || defined(WAN_FAILOVER_SUPPORTED) || defined(GATEWAY_FAILOVER_SUPPORTED) || defined(RDKB_EXTENDER_ENABLED)
 extern char g_Subsystem[32];
 
+#if defined(ONEWIFI) || defined(WAN_FAILOVER_SUPPORTED)
+#define      REMOTE_INTERFACE_NAME             "brRWAN"
+#endif //WAN_FAILOVER_SUPPORTED
+
+#ifndef DBUS_SUPPORT
 #if defined(WAN_FAILOVER_SUPPORTED) || defined(RDKB_EXTENDER_ENABLED)
 #define      RBUS_DEVICE_MODE        "Device.X_RDKCENTRAL-COM_DeviceControl.DeviceNetworkingMode"
 #endif
@@ -167,7 +176,6 @@ extern char g_Subsystem[32];
 #endif
 #if defined(ONEWIFI) || defined(WAN_FAILOVER_SUPPORTED)
 #define      RBUS_WAN_CURRENT_ACTIVE_INTERFACE "Device.X_RDK_WanManager.CurrentActiveInterface"
-#define      REMOTE_INTERFACE_NAME             "brRWAN"
 #endif //WAN_FAILOVER_SUPPORTED
 #if !defined  RDKB_EXTENDER_ENABLED && defined(GATEWAY_FAILOVER_SUPPORTED)
 #define      RBUS_GATEWAY_PRESENT    "Device.X_RDK_GatewayManagement.ExternalGatewayPresent"
@@ -226,23 +234,14 @@ MeshRbusEvent  meshRbusEvent[] = {
     {MESH_RBUS_GATEWAY_PRESENT,                  RBUS_GATEWAY_PRESENT,                 false,                      true}
 #endif
 };
-#endif
+#endif //DBUS_SUPPORT
+#endif //defined(ONEWIFI) || defined(WAN_FAILOVER_SUPPORTED) || defined(GATEWAY_FAILOVER_SUPPORTED) || defined(RDKB_EXTENDER_ENABLED)
 
+#ifndef DBUS_SUPPORT
 extern rbusHandle_t handle;
 
 #define      RBUS_SPEEDTEST_STATUS   "Device.IP.Diagnostics.X_RDKCENTRAL-COM_SpeedTest.Status"
 #define      RBUS_SPEEDTEST_TIMEOUT  "Device.IP.Diagnostics.X_RDK_SpeedTest.SubscriberUnPauseTimeOut"
-#define      ST_TR181_STATUS_STARTING 1
-#define      ST_TR181_STATUS_COMPLETE 5
-
-#ifdef WAN_FAILOVER_SUPPORTED
-static bool wfo_mode = false;
-static bool meshWANStatus = false;
-static char *meshWANIfname = NULL;
-static bool meshETHBhaulUplink = false;
-bool get_wan_bridge();
-bool get_eth_interface(char * eth_interface);
-#endif
 rbusError_t rbusGetStringHandler(rbusHandle_t handle, rbusProperty_t property, rbusGetHandlerOptions_t* opts);
 rbusError_t rbusGetBoolHandler(rbusHandle_t handle, rbusProperty_t property, rbusGetHandlerOptions_t* opts);
 rbusError_t rbusEventSubHandler(rbusHandle_t handle, rbusEventSubAction_t action, const char* eventName, rbusFilter_t filter, int32_t interval, bool* autoPublish);
@@ -258,6 +257,19 @@ rbusDataElement_t meshRbusDataElements[NUM_OF_RBUS_PARAMS] = {
 #endif
         ,{EVENT_CHANNEL_PLAN_DATA, RBUS_ELEMENT_TYPE_EVENT, {rbusGetStringHandler, NULL, NULL, NULL, rbusEventSubHandler, NULL}}
 };
+#endif
+
+#define      ST_TR181_STATUS_STARTING 1
+#define      ST_TR181_STATUS_COMPLETE 5
+
+#ifdef WAN_FAILOVER_SUPPORTED
+static bool wfo_mode = false;
+static bool meshWANStatus = false;
+static char *meshWANIfname = NULL;
+static bool meshETHBhaulUplink = false;
+bool get_wan_bridge();
+bool get_eth_interface(char * eth_interface);
+#endif
 
 #if defined(WAN_FAILOVER_SUPPORTED) || defined(ONEWIFI) || defined(GATEWAY_FAILOVER_SUPPORTED)
 MeshStaStatus_node sta;
@@ -268,8 +280,10 @@ unsigned char mesh_backhaul_ifname[MAX_IFNAME_LEN];
 #endif
 #if !defined  RDKB_EXTENDER_ENABLED && defined(GATEWAY_FAILOVER_SUPPORTED)
 static int is_uplink_tid_exist = 0;
+#ifndef DBUS_SUPPORT
 static int gateway_present = -1;
 static pthread_t tid_handle;
+#endif
 #endif
 
 static int dnsmasqFd;
@@ -422,7 +436,7 @@ int get_sta_active_interface_name();
 #if defined(WAN_FAILOVER_SUPPORTED) && defined(RDKB_EXTENDER_ENABLED)
 static void Mesh_sendEbhStatusRequest();
 #endif
-#if !defined  RDKB_EXTENDER_ENABLED && defined(GATEWAY_FAILOVER_SUPPORTED)
+#if ((!defined  RDKB_EXTENDER_ENABLED && defined(GATEWAY_FAILOVER_SUPPORTED)) && !defined (DBUS_SUPPORT))
 void rbus_get_gw_present();
 #endif
 static int Mesh_Init(ANSC_HANDLE hThisObject);
@@ -965,15 +979,19 @@ static void Mesh_ProcessSyncMessage(MeshSync rxMsg)
     case MESH_GATEWAY_ENABLE:
     {
         MeshInfo("Received MESH_GATEWAY_ENABLE sync message, rfc : %d.\n",g_pMeshAgent->XleModeCloudCtrlEnable);
+#ifndef DBUS_SUPPORT
         if (g_pMeshAgent->XleModeCloudCtrlEnable)
             Mesh_setXleModeChangeRbus((rxMsg.data.gateway.enable?true:false));
+#endif
     }
     break;
     case MESH_BRHOME_IP:
     {
         MeshInfo("Received event MESH_BRHOME_IP %s\n", rxMsg.data.brhomeIP.ip);
         Mesh_SyseventSetStr(meshSyncMsgArr[MESH_BRHOME_IP].sysStr, rxMsg.data.brhomeIP.ip, 0, false);
-        publishRBUSEvent(MESH_RBUS_PUBLISH_BACKHAUL_IFNAME, (void *)mesh_backhaul_ifname,handle);
+#ifndef DBUS_SUPPORT
+	publishRBUSEvent(MESH_RBUS_PUBLISH_BACKHAUL_IFNAME, (void *)mesh_backhaul_ifname,handle);
+#endif 
     }
     break;
     case MESH_ADD_DNSMASQ:
@@ -1017,6 +1035,7 @@ static void Mesh_ProcessSyncMessage(MeshSync rxMsg)
     case MESH_TRIGGER_DISASSOC:
     {
         MeshInfo(("Received MESH_TRIGGER_DISASSOC\n"));
+#ifndef DBUS_SUPPORT
         int rc = -1;
         int connect = rxMsg.data.triggerStatus.status;
         rbusValue_t value;
@@ -1034,6 +1053,7 @@ static void Mesh_ProcessSyncMessage(MeshSync rxMsg)
             MeshInfo("Error in publishing MESH_TRIGGER_DISASSOC val:%d\n",connect);
         }
         rbusValue_Release(value);
+#endif
     }
     break;
 #endif
@@ -3255,6 +3275,7 @@ void Send_MESH_WFO_ENABLED_Msg(bool bStatus)
 }
 #endif
 
+#ifndef DBUS_SUPPORT
 /**
  * @brief Mesh rbusGetStringHandler
  *
@@ -3390,6 +3411,7 @@ rbusError_t rbusEventSubHandler(rbusHandle_t handle, rbusEventSubAction_t action
 
     return RBUS_ERROR_SUCCESS;
 }
+#endif
 
 #if defined(ONEWIFI) || defined(WAN_FAILOVER_SUPPORTED) || defined(GATEWAY_FAILOVER_SUPPORTED) || defined(RDKB_EXTENDER_ENABLED)
 void changeStaState(bool state)
@@ -3399,6 +3421,8 @@ void changeStaState(bool state)
 }
 
 #endif
+
+#ifndef DBUS_SUPPORT
 /**
  * @brief Mesh meshRbusInit
  *
@@ -3448,7 +3472,6 @@ int getSpeedTestTimeout()
     rbusValue_Release(value);
     return speedtest_timeout;
 }
-
 void Mesh_sendSpeedtestMsg(int status, int speedtest_timeout)
 {
     MeshSync mMsg = {0};
@@ -3502,6 +3525,7 @@ bool subscribeSpeedTestStatus()
     }
    return ret;
 }
+#endif
 int mesh_waitRestart()
 {
     int err = -1;
@@ -3548,6 +3572,7 @@ int mesh_waitRestart()
 }
 
 #if defined(WAN_FAILOVER_SUPPORTED) || defined(ONEWIFI) || defined(GATEWAY_FAILOVER_SUPPORTED)
+#if !defined(DBUS_SUPPORT)
 int getRbusStaIfName(unsigned int index)
 {
     rbusValue_t value;
@@ -3571,6 +3596,8 @@ int getRbusStaIfName(unsigned int index)
 
     return ret;
 }
+#endif
+
 #if !defined  RDKB_EXTENDER_ENABLED && defined(GATEWAY_FAILOVER_SUPPORTED)
 void *uplinkHandleFunction()
 {
@@ -3608,7 +3635,9 @@ void *uplinkHandleFunction()
 	    {
                 if (get_ipaddr_subnet(GATEWAY_FAILOVER_BRIDGE, local_ip, remote_ip))
                 {
+#if !(defined DBUS_SUPPORT)
                     publishRBUSEvent(MESH_RBUS_PUBLISH_BACKHAUL_IFNAME, (void *)GATEWAY_FAILOVER_BRIDGE,handle);
+#endif
 		    snprintf(mesh_backhaul_ifname, MAX_IFNAME_LEN, "%s", GATEWAY_FAILOVER_BRIDGE);
 		}
             }
@@ -3624,6 +3653,8 @@ void *uplinkHandleFunction()
     return NULL;
 }
 #endif
+
+#if !(defined DBUS_SUPPORT)
 int getRbusStaBssId(unsigned int index)
 {
     rbusValue_t value;
@@ -3897,7 +3928,9 @@ void  *handle_rbus_Subscribe()
     return NULL;
 }
 #endif
-#if !defined  RDKB_EXTENDER_ENABLED && defined(GATEWAY_FAILOVER_SUPPORTED)
+#endif
+
+#if !defined DBUS_SUPPORT && !defined  RDKB_EXTENDER_ENABLED && defined(GATEWAY_FAILOVER_SUPPORTED)
 void rbus_get_gw_present()  
 {
     rbusValue_t value;
@@ -3937,7 +3970,6 @@ void rbus_get_gw_present()
 void Mesh_backup_network(char *ifname, eMeshDeviceMode type, bool status)
 {
     char cmd[256]={0};
-    int connect = 0;
     static bool previous = false, is_eth_up = false;
 
     MeshInfo("Received MESH_BACKUP_NETWORK for %s interface : %s \n",type ? "Gateway" : "Extender",ifname);
@@ -3957,15 +3989,19 @@ void Mesh_backup_network(char *ifname, eMeshDeviceMode type, bool status)
         {
             meshETHBhaulUplink = false;
             MeshInfo("Eth : got disconnected: %s\n",ifname);
+#if !defined DBUS_SUPPORT
             publishRBUSEvent(MESH_RBUS_PUBLISH_ETHBACKHAUL_UPLINK, (void *)&meshETHBhaulUplink, handle);
-            return;
+#endif
+	    return;
         }
         else
         {
             meshETHBhaulUplink = is_eth_up;
             MeshInfo("%s : got connected: %s\n",(is_eth_up?"Eth":"Wi-Fi"),ifname);
+#if !defined DBUS_SUPPORT
             publishRBUSEvent(MESH_RBUS_PUBLISH_ETHBACKHAUL_UPLINK, (void *)&meshETHBhaulUplink, handle);
-        }
+#endif
+	}
     }
 
     if (Mesh_ExtenderBridge(ifname))
@@ -3983,8 +4019,11 @@ void Mesh_backup_network(char *ifname, eMeshDeviceMode type, bool status)
     if (meshWANStatus != previous)
     {
         Mesh_SyseventSetStr(meshSyncMsgArr[MESH_BACKUP_NETWORK].sysStr, cmd, 0, false);
+#if !defined DBUS_SUPPORT
+        int connect = 0;
         connect = meshWANStatus ?  1 : 0;
         publishRBUSEvent(MESH_RBUS_PUBLISH_WAN_LINK, (void *)&connect,handle);
+#endif
     }
     previous = meshWANStatus;
 }
@@ -4008,6 +4047,7 @@ int Mesh_vlan_network(char *ifname)
     return rc;
 }
 
+#if !defined DBUS_SUPPORT
 int Mesh_rebootDevice()
 {
     int rc = RBUS_ERROR_SUCCESS;
@@ -4026,6 +4066,7 @@ int Mesh_rebootDevice()
     }
     return rc;
 }
+#endif
 
 void  Mesh_sendCurrentSta()
 {
@@ -4033,6 +4074,7 @@ void  Mesh_sendCurrentSta()
     Mesh_sendStaInterface(sta.state ? sta.sta_ifname: NULL , sta.state ? sta.bssid : NULL, sta.state ? true : false);
 }
 
+#if !defined DBUS_SUPPORT
 void Mesh_setXleModeChangeRbus(bool enable)
 {
     int rc = -1;
@@ -4119,7 +4161,7 @@ int get_sta_active_interface_name()
     return 0;
 }
 #endif
-
+#endif
 /**
  * @brief Mesh Cache Status Set Enable/Disable
  *
@@ -7607,7 +7649,9 @@ static int Mesh_Init(ANSC_HANDLE hThisObject)
 {
     int status = 0;
 #if defined(WAN_FAILOVER_SUPPORTED) || defined(ONEWIFI) || defined(GATEWAY_FAILOVER_SUPPORTED)
+#ifndef DBUS_SUPPORT
     pthread_t tid_sub;
+#endif
 #endif
     int thread_status = 0;
     char thread_name[THREAD_NAME_LEN] = { 0 };
@@ -7720,11 +7764,13 @@ static int Mesh_Init(ANSC_HANDLE hThisObject)
     // Start message queue client thread (Communications to/from RDKB CcspWifiSsp)
 
     parodusInit();
+#ifndef DBUS_SUPPORT
     meshRbusInit();
-#ifdef ONEWIFI
+#endif
+#if defined  ONEWIFI && !defined DBUS_SUPPORT
     get_sta_active_interface_name();
 #endif
-#if !defined  RDKB_EXTENDER_ENABLED && defined(GATEWAY_FAILOVER_SUPPORTED)
+#if !defined DBUS_SUPPORT && !defined  RDKB_EXTENDER_ENABLED && defined(GATEWAY_FAILOVER_SUPPORTED)
     rbus_get_gw_present();
 #endif
 
@@ -7740,6 +7786,7 @@ static int Mesh_Init(ANSC_HANDLE hThisObject)
 #endif /** !(RDKB_EXTENDER_ENABLED) && (GATEWAY_FAILOVER_SUPPORTED) && (_RDKB_GLOBAL_PRODUCT_REQ_) */
 
 #if defined(WAN_FAILOVER_SUPPORTED) || defined(ONEWIFI) || defined(GATEWAY_FAILOVER_SUPPORTED)
+#if !defined DBUS_SUPPORT    
     thread_status = 0;
     thread_status = pthread_create(&tid_sub, NULL, handle_rbus_Subscribe,NULL);
     if (thread_status == 0)
@@ -7766,12 +7813,15 @@ static int Mesh_Init(ANSC_HANDLE hThisObject)
         MeshError("%s error occurred while creating rbus_Subscribe thread\n", strerror(errno));
         status = -1;
     }
+#endif
 #if defined(WAN_FAILOVER_SUPPORTED) && defined(RDKB_EXTENDER_ENABLED)
     device_mode = Mesh_SysCfgGetInt("Device_Mode");
     if (device_mode == GATEWAY_MODE)
     {
         snprintf(mesh_backhaul_ifname, MAX_IFNAME_LEN, "%s", MESH_BHAUL_BRIDGE);
+#ifndef DBUS_SUPPORT
         publishRBUSEvent(MESH_RBUS_PUBLISH_BACKHAUL_IFNAME, (void *)mesh_backhaul_ifname,handle);
+#endif
     }
     else
         snprintf(mesh_backhaul_ifname, MAX_IFNAME_LEN, "%s", MESH_XLE_BRIDGE);
@@ -7779,8 +7829,9 @@ static int Mesh_Init(ANSC_HANDLE hThisObject)
     MeshInfo("Current device mode = %d\n",device_mode);
 #endif
 #endif
+#ifndef DBUS_SUPPORT
     subscribeSpeedTestStatus();
-
+#endif
 #ifdef MESH_OVSAGENT_ENABLE
     if (!ovs_agent_api_init(OVS_MESH_AGENT_COMPONENT_ID))
     {
