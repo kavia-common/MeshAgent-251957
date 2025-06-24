@@ -444,7 +444,7 @@ static void Mesh_sendEbhStatusRequest();
 void rbus_get_gw_present();
 #endif
 static int Mesh_Init(ANSC_HANDLE hThisObject);
-static void Mesh_InitClientList();
+static void Mesh_InitEthHost_Sync(void);
 static void changeChBandwidth( int, int);
 static void Mesh_ModifyPodTunnel(MeshTunnelSet *conf);
 static void Mesh_ModifyPodTunnelVlan(MeshTunnelSetVlan *conf, bool is_ovs);
@@ -4927,6 +4927,8 @@ void* handleMeshEnable(void *Args)
 
             g_pMeshAgent->meshEnable = enable;
 	    last_set = enable;
+            Mesh_InitEthHost_Sync();
+            MeshInfo("Update the active client list by triggering EthHost_Sync\n");
         } else {
             MeshError("Error %d %s Mesh Wifi\n", err, (enable?"enabling":"disabling"));
             if ((err == 0x100) && (enable == TRUE)) {
@@ -7318,53 +7320,7 @@ static void *Mesh_sysevent_handler(void *data)
                     contextStr = NULL;
 
                     if (valFound && (status == MESH_WIFI_STATUS_FULL || status == MESH_WIFI_STATUS_MONITOR)) {
-                        // Mesh Full
-                        // Ok, if Plume told us that they are in full mode, we should send them the list of connected devices
-                        ClientTableIter iter;
-                        /* Coverity Issue Fix - CID:72175 : UnInitialised Variable*/
-                        eMeshIfaceType iface = MESH_IFACE_NONE;
-                        char *mac;
-                        char *host;
-
-	 		MeshInfo("Update the active client list from host table\n");
-			Mesh_InitClientList();
-
-                        MeshInfo("Mesh is in Full/Monitor Mode, report %d connected clients\n", Mesh_ActiveClientCount());
-
-                        Mesh_ClientTableIterInit(&iter);
-                        while (Mesh_ClientTableIterNext(&iter, &iface, &mac, &host))
-                        {
-                            // send out notification to plume
-                           if( !Mesh_PodAddress(mac, FALSE)) 
-                           {
-                            MeshSync mMsg = {0};
-
-                            // Notify plume
-                            // Set sync message type
-                            mMsg.msgType = MESH_CLIENT_CONNECT;
-                            rc = strcpy_s(mMsg.data.meshConnect.mac, sizeof(mMsg.data.meshConnect.mac), mac);
-                            if(rc != EOK)
-                            {
-                                  ERR_CHK(rc);
-                                  MeshError("Error in copying mac in MESH_CLIENT_CONNECT\n");
-                                  return NULL;
-                            }
-                            mMsg.data.meshConnect.isConnected = true; // all reported devices are "connected"
-                            mMsg.data.meshConnect.iface = iface;
-                            if (host != NULL &&  host[0] != '\0') {
-                                rc = strcpy_s(mMsg.data.meshConnect.host, sizeof(mMsg.data.meshConnect.host),host);
-                                if(rc != EOK)
-                                {
-                                     ERR_CHK(rc);
-                                     MeshError("Error in copying host in MESH_CLIENT_CONNECT\n");
-                                     return NULL;
-                                }
-                            }
-
-                            // We filled our data structure so we can send it off
-                            msgQSend(&mMsg);
-                           }
-                        }
+                        MeshInfo("Mesh is in Full/Monitor Mode\n");
                     }
                 }
             }
@@ -7816,69 +7772,10 @@ static void *Mesh_sysevent_handler(void *data)
  * Initialize the client list table with the devices connected before mesh was started.
  */
 
-static void Mesh_InitClientList(void)
+static void Mesh_InitEthHost_Sync(void)
 {
-    char val[256] = {0};
-    errno_t rc = -1;
-    char *contextStr = NULL;
-
-#ifdef MESH_DOWNLOADABLE_MODULE
-    FILE *fp = v_secure_popen("r", "dmcli eRT getv Device.Hosts.Host. > /tmp/client_list.txt; /tmp/plume_dnld/usr/ccsp/mesh/active_host_filter.sh /tmp/client_list.txt");
-#else
-    FILE *fp = v_secure_popen("r","dmcli eRT getv Device.Hosts.Host. > /tmp/client_list.txt; /usr/ccsp/mesh/active_host_filter.sh /tmp/client_list.txt");
-#endif
-
-    if ( fp != NULL) {
-        while (fgets(val, sizeof(val), fp) != NULL)
-        {
-            char *token;
-            int idx = 0;
-            const char delim[3] = "|\n";
-            char mac[MAX_MAC_ADDR_LEN] = {0};
-            char host[MAX_HOSTNAME_LEN] = {0};
-            eMeshIfaceType iface = MESH_IFACE_NONE;
-
-            token = strtok_r(val, delim, &contextStr);
-            while (token != NULL)
-            {
-                switch (idx) {
-                case 0: // Mac Address
-                    rc = strcpy_s(mac, sizeof(mac), token);
-                    if(rc != EOK)
-                    {
-                        ERR_CHK(rc);
-                        MeshError("MAC Address not added\n");
-                        v_secure_pclose(fp);
-                        return;
-                    }
-                    break;
-                case 1: // Interface
-                    iface = Mesh_IfaceLookup(token);
-                    break;
-                case 2: // HostName
-                    rc = strcpy_s(host, sizeof(host), token);
-                    if(rc != EOK)
-                    {
-                        ERR_CHK(rc);
-                        MeshError("MAC hostname not added\n");
-                        v_secure_pclose(fp);
-                        return;
-                    }
-                    break;
-                default:
-                    break;
-                }
-                token = strtok_r(NULL, delim, &contextStr);
-                idx++;
-            }
-            contextStr = NULL;
-
-            // all of the reported entries from the host filter are active
-            Mesh_UpdateClientTable(iface, mac, host, true);
-        }
-
-        v_secure_pclose(fp);
-    }
+    v_secure_system("dmcli eRT setv Device.Ethernet.X_RDKCENTRAL-COM_EthHost_Sync bool true");
+    MeshError("EthHost_Sync rfc for connected client polling");
 }
 
 /**
